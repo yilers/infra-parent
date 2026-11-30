@@ -15,8 +15,9 @@
 
     <dependencies>
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-mail</artifactId>
+            <groupId>org.dromara.sms4j</groupId>
+            <artifactId>sms4j-email-jakarta-core</artifactId>
+            <version>${sms4j.version}</version>
         </dependency>
         <dependency>
             <groupId>org.commonmark</groupId>

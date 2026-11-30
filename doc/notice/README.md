@@ -2,7 +2,7 @@
 
 ## 范围与依赖方向
 
-本轮实现站内消息、租户 SMTP 发件配置、HTML/纯文本/Markdown 邮件模板、邮件异步发送与重试。短信、钉钉、飞书预留在 notice 模块内，尚未实现，不引入 sms4j。
+本轮实现站内消息、租户 SMTP 发件配置、HTML/纯文本/Markdown 邮件模板、邮件异步发送与重试。邮件接入 SMS4J Jakarta 邮件模块。短信、钉钉、飞书预留在 notice 模块内，尚未实现。
 
 - `notice-api`：请求响应、实体、枚举、`MessageService`、`MailService` 和 `NoticeDataProvider`。
 - `notice-core`：接收范围展开、冻结快照、消息发布、个人收件箱、模板渲染、SMTP 与持久化任务处理。
@@ -81,6 +81,8 @@ SMTP配置/模板的编码在同租户未删除记录内唯一，MySQL使用生�
 详情和邮件预览在隔离iframe中加载共用排版样式，保留模板完整head/body和内联样式。禁止脚本、同源权限和表单提交；允许用户主动点击链接打开新标签页。正文格式与数据库字段不变，此项不需要额外迁移SQL。
 
 ## 邮件与模板
+
+SMS4J 按当次租户的 SMTP 配置组装邮件。Notice 设置 STARTTLS、证书主机名校验、超时和 Message-ID，只尝试一次 SMTP 投递，再按数据库记录决定何时重试。
 
 每个租户维护自己的 SMTP 和模板，不关联 appId。配置支持 TLS（隐式SSL）、STARTTLS（必须协商成功）、NONE；优先选择邮件供应商要求的安全方式和授权码。修改SMTP密码为空表示保持原值，接口响应不返回密文或明文。
 

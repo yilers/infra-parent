@@ -162,7 +162,7 @@ public class NoticeTasks {
                 row.setFailureReason(null);
             } catch (Exception e) {
                 boolean permanent =
-                        e instanceof org.springframework.mail.MailAuthenticationException
+                        e instanceof jakarta.mail.AuthenticationFailedException
                                 || e instanceof jakarta.mail.internet.AddressException;
                 boolean retry = !permanent && row.getAttemptCount() < row.getRetryLimit();
                 row.setSendStatus(retry ? DeliveryStatus.RETRY_WAIT.name() : DeliveryStatus.FAILED.name());

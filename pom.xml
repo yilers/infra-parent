@@ -81,7 +81,7 @@
         <!-- 邮件Markdown模板渲染，版本由根POM统一维护。 -->
         <commonmark.version>0.32.0</commonmark.version>
         <!-- https://central.sonatype.com/artifact/org.dromara.sms4j/sms4j-spring-boot-starter/versions -->
-        <sms4j.version>3.3.5</sms4j.version>
+        <sms4j.version>3.3.6</sms4j.version>
         <!-- https://central.sonatype.com/artifact/com.alicp.jetcache/jetcache-starter-redisson/versions -->
         <jetcache.version>2.8.0.RC</jetcache.version>
         <!-- https://central.sonatype.com/artifact/org.lionsoul/ip2region/versions -->

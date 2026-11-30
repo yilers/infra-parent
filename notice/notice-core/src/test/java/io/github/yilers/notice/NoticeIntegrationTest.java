@@ -197,7 +197,7 @@ class NoticeIntegrationTest {
             Long id = f.mail.save(request);
             assertEquals(id, f.mail.save(request));
             f.mail.send(new NoticeVersionRequest(id, f.mail.detail(id).getVersion()));
-            f.sender.failure = new org.springframework.mail.MailAuthenticationException("no");
+            f.sender.failure = new jakarta.mail.AuthenticationFailedException("no");
             f.tasks.execute();
             assertEquals("FAILED", f.mail.detail(id).getSendStatus());
             assertEquals(1, f.mail.recipients(id, 1, 20).records().getFirst().getAttemptCount());
@@ -253,7 +253,7 @@ class NoticeIntegrationTest {
                                     null,
                                     null));
             f.mail.send(new NoticeVersionRequest(id, f.mail.detail(id).getVersion()));
-            f.sender.failure = new org.springframework.mail.MailSendException("temporary");
+            f.sender.failure = new jakarta.mail.MessagingException("temporary");
             f.tasks.execute();
             var first = f.mail.recipients(id, 1, 20).records().getFirst();
             assertEquals("RETRY_WAIT", first.getSendStatus());
@@ -527,7 +527,7 @@ class NoticeIntegrationTest {
     }
 
     static class FakeSender extends SmtpMailSender {
-        RuntimeException failure;
+        Exception failure;
 
         FakeSender() {
             super(new MailSecretCipher(new NoticeProperties()), new NoticeProperties());
@@ -541,7 +541,7 @@ class NoticeIntegrationTest {
                 String reply,
                 String recipient,
                 MailPreview preview,
-                String messageId) {
+                String messageId) throws Exception {
             if (failure != null) throw failure;
             return messageId;
         }
