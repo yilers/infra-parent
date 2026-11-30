@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.yilers.shortlink.mapper.ShortlinkConfigMapper">
+
+    <select id="lockConfiguration" resultType="java.lang.Long">
+        SELECT id FROM shortlink_config WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0 FOR UPDATE
+    </select>
+
+    <update id="updateConfiguration">
+        UPDATE shortlink_config SET name = #{name}, url_template = #{urlTemplate}, default_valid_seconds = #{defaultValidSeconds},
+        usable = #{usable}, version = version + 1, update_time = CURRENT_TIMESTAMP
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND version = #{version} AND deleted = 0
+    </update>
+</mapper>

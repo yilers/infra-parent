@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.yilers.notice.mapper.NoticeMessageRecipientMapper">
+    <resultMap id="readCount" type="io.github.yilers.notice.mapper.NoticeMessageRecipientMapper$ReadCount">
+        <constructor>
+            <arg column="message_id" javaType="java.lang.Long"/>
+            <arg column="read_count" javaType="java.lang.Long"/>
+        </constructor>
+    </resultMap>
+
+    <select id="readCounts" resultMap="readCount">
+        SELECT message_id, COUNT(*) AS read_count
+        FROM notice_message_recipient
+        WHERE read_time IS NOT NULL AND message_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        GROUP BY message_id
+    </select>
+
+    <insert id="insertBatch">
+        INSERT INTO notice_message_recipient
+            (id, tenant_id, message_id, user_id, recipient_name, create_time, update_time)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.id}, #{r.tenantId}, #{r.messageId}, #{r.userId}, #{r.recipientName}, #{r.createTime}, #{r.updateTime})
+        </foreach>
+    </insert>
+</mapper>

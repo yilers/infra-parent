@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.yilers.shortlink.mapper.ShortlinkSequenceMapper">
+
+    <insert id="initialize">
+        INSERT INTO shortlink_sequence(namespace_id, tenant_id, max_allocated_id, step)
+        VALUES(#{namespaceId}, #{tenantId},0, #{step})
+    </insert>
+
+    <select id="lockHighWatermark" resultType="java.lang.Long">
+        SELECT max_allocated_id FROM shortlink_sequence
+        WHERE namespace_id = #{namespaceId} AND tenant_id = #{tenantId} FOR UPDATE
+    </select>
+
+    <update id="advance">
+        UPDATE shortlink_sequence SET max_allocated_id = #{maximum}, update_time = CURRENT_TIMESTAMP
+        WHERE namespace_id = #{namespaceId} AND tenant_id = #{tenantId} AND max_allocated_id = #{previous}
+    </update>
+</mapper>

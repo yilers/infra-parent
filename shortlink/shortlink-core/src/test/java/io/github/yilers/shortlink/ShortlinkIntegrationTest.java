@@ -24,6 +24,7 @@ import org.junit.jupiter.api.*;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.*;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.embedded.*;
@@ -246,6 +247,7 @@ class ShortlinkIntegrationTest {
             var configuration = new MybatisConfiguration();
             configuration.setMapUnderscoreToCamelCase(true);
             factory.setConfiguration(configuration);
+            factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath*:mapper/*.xml"));
             return factory.getObject();
         }
     }

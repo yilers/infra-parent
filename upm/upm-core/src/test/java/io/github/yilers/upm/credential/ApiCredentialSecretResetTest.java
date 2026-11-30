@@ -10,6 +10,7 @@ import io.github.yilers.web.context.RequestContextHolder;
 import io.github.yilers.web.exception.CommonException;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
+import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -18,6 +19,7 @@ import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -63,7 +65,10 @@ class ApiCredentialSecretResetTest {
             }
         }));
         configuration.addInterceptor(interceptor);
-        configuration.addMapper(ApiCredentialMapper.class);
+        var resource = new ClassPathResource("mapper/ApiCredentialMapper.xml");
+        try (var input = resource.getInputStream()) {
+            new XMLMapperBuilder(input, configuration, resource.getPath(), configuration.getSqlFragments()).parse();
+        }
         sessionFactory = new MybatisSqlSessionFactoryBuilder().build(configuration);
         RequestContextHolder.setTenantId(10L);
     }

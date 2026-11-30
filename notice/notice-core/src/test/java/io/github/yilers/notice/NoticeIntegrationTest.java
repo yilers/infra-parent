@@ -32,6 +32,7 @@ import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.embedded.*;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
@@ -131,7 +132,10 @@ class NoticeIntegrationTest {
             f.messages.publish(new NoticeVersionRequest(id, draft.getVersion()));
             assertEquals(0, f.inbox.page(null, null, 1, 20).total());
             f.audience = List.of(new NoticeUser(30L, "后来新增", "later@example.com"));
+            RequestContextHolder.clear();
             f.tasks.execute();
+            assertNull(RequestContextHolder.getTenantId());
+            f.login(1, 10);
             assertEquals("PUBLISHED", f.messages.detail(id).getPublishStatus());
             assertEquals(2, f.messages.counts(id).get("total"));
             assertEquals(1, f.inbox.page(null, null, 1, 20).total());
@@ -585,6 +589,7 @@ class NoticeIntegrationTest {
             var factory = new MybatisSqlSessionFactoryBean();
             factory.setDataSource(database);
             factory.setConfiguration(config);
+            factory.setMapperLocations(new PathMatchingResourcePatternResolver().getResources("classpath*:mapper/*.xml"));
             factory.setPlugins(plugins);
             session = new SqlSessionTemplate(factory.getObject());
             tx = new TransactionTemplate(new DataSourceTransactionManager(database));

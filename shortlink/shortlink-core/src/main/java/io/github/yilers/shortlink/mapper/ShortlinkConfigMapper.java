@@ -3,18 +3,18 @@ package io.github.yilers.shortlink.mapper;
 import io.github.yilers.shortlink.entity.ShortlinkConfig;
 import io.github.yilers.web.mybatis.CustomMapper;
 
+import org.apache.ibatis.annotations.Param;
+
 /** 短链配置数据访问。默认保留租户过滤。 */
 public interface ShortlinkConfigMapper extends CustomMapper<ShortlinkConfig> {
-    @org.apache.ibatis.annotations.Select("""
-        SELECT id FROM shortlink_config WHERE id=#{id} AND tenant_id=#{tenantId} AND deleted=0 FOR UPDATE
-        """)
-    Long lockConfiguration(Long id, Long tenantId);
+    Long lockConfiguration(@Param("id") Long id, @Param("tenantId") Long tenantId);
 
-    @org.apache.ibatis.annotations.Update("""
-        UPDATE shortlink_config SET name=#{name},url_template=#{urlTemplate},default_valid_seconds=#{defaultValidSeconds},
-        usable=#{usable},version=version+1,update_time=CURRENT_TIMESTAMP
-        WHERE id=#{id} AND tenant_id=#{tenantId} AND version=#{version} AND deleted=0
-        """)
-    int updateConfiguration(Long id, Long tenantId, Integer version, String name, String urlTemplate,
-                            Long defaultValidSeconds, Integer usable);
+    int updateConfiguration(
+            @Param("id") Long id,
+            @Param("tenantId") Long tenantId,
+            @Param("version") Integer version,
+            @Param("name") String name,
+            @Param("urlTemplate") String urlTemplate,
+            @Param("defaultValidSeconds") Long defaultValidSeconds,
+            @Param("usable") Integer usable);
 }

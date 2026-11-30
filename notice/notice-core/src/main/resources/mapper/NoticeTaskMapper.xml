@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.yilers.notice.mapper.NoticeTaskMapper">
+    <resultMap id="task" type="io.github.yilers.notice.mapper.NoticeTaskMapper$Task">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Long"/>
+            <arg column="tenant_id" javaType="java.lang.Long"/>
+            <arg column="kind" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+
+    <select id="dueMessages" resultMap="task">
+        SELECT id, tenant_id, 'MESSAGE' AS kind
+        FROM notice_message
+        WHERE deleted = 0
+          AND publish_status IN ('SCHEDULED', 'PUBLISHING')
+          AND (scheduled_time IS NULL OR scheduled_time &lt;= #{now})
+          AND (lease_until IS NULL OR lease_until &lt; #{now})
+        ORDER BY id
+        LIMIT 20
+    </select>
+
+    <select id="dueMails" resultMap="task">
+        SELECT m.id, m.tenant_id, 'MAIL' AS kind
+        FROM notice_mail m
+        WHERE m.deleted = 0
+          AND m.send_status IN ('SCHEDULED', 'SENDING')
+          AND (m.scheduled_time IS NULL OR m.scheduled_time &lt;= #{now})
+          AND (m.lease_until IS NULL OR m.lease_until &lt; #{now})
+          AND (
+              EXISTS (
+                  SELECT 1
+                  FROM notice_mail_recipient r
+                  WHERE r.mail_id = m.id
+                    AND r.tenant_id = m.tenant_id
+                    AND (
+                        r.send_status IN ('PENDING', 'SENDING')
+                        OR (
+                            r.send_status = 'RETRY_WAIT'
+                            AND (r.next_retry_time IS NULL OR r.next_retry_time &lt;= #{now})
+                        )
+                    )
+              )
+              OR NOT EXISTS (
+                  SELECT 1
+                  FROM notice_mail_recipient r
+                  WHERE r.mail_id = m.id
+                    AND r.tenant_id = m.tenant_id
+                    AND r.send_status IN ('PENDING', 'SENDING', 'RETRY_WAIT')
+              )
+          )
+        ORDER BY m.id
+        LIMIT 20
+    </select>
+</mapper>

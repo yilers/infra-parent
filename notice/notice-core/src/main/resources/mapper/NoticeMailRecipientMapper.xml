@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.yilers.notice.mapper.NoticeMailRecipientMapper">
+
+    <insert id="insertBatch">
+        INSERT INTO notice_mail_recipient
+            (id, tenant_id, mail_id, user_id, email, recipient_name, params, send_status, attempt_count,
+             retry_limit, create_time, update_time)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.id}, #{r.tenantId}, #{r.mailId}, #{r.userId}, #{r.email}, #{r.recipientName}, #{r.params},
+             #{r.sendStatus}, #{r.attemptCount}, #{r.retryLimit}, #{r.createTime}, #{r.updateTime})
+        </foreach>
+    </insert>
+</mapper>
