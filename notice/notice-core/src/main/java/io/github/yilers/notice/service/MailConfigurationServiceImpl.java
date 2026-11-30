@@ -4,6 +4,7 @@ import static io.github.yilers.notice.support.NoticeSupport.*;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 
+import io.github.yilers.auth.api.ApiCredentialProvider;
 import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.notice.entity.*;
 import io.github.yilers.notice.i18n.NoticeMessageCode;
@@ -14,11 +15,13 @@ import io.github.yilers.notice.support.*;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 /** 租户发件账号与模板管理。保存请求使用白名单字段，授权码绝不向列表回显。 */
 @Service
@@ -38,6 +41,12 @@ public class MailConfigurationServiceImpl implements MailConfigurationService {
 
     /** 渲染邮件主题、正文和模板变量。 */
     private final MailRenderer renderer;
+
+    /** 发件配置的调用授权，与用户角色授权独立。 */
+    private final NoticeMailConfigGrantMapper grants;
+
+    /** 由宿主提供同租户凭证校验，通知模块不直接依赖 UPM。 */
+    private final ObjectProvider<ApiCredentialProvider> credentials;
 
     /** 列出当前租户的发件配置，授权码字段禁止序列化。 */
     @Override
@@ -86,6 +95,50 @@ public class MailConfigurationServiceImpl implements MailConfigurationService {
         NoticeMailConfig config = configs.selectById(id);
         require(config != null && CommonConst.YES.equals(config.getUsable()), NoticeMessageCode.CONFIG_UNAVAILABLE);
         return config;
+    }
+
+    @Override
+    public List<Long> configGrants(Long configId) {
+        Long tenantId = tenant();
+        require(configs.selectById(configId) != null, NoticeMessageCode.NOT_FOUND);
+        return grants.selectList(Wrappers.<NoticeMailConfigGrant>lambdaQuery()
+                        .eq(NoticeMailConfigGrant::getTenantId, tenantId)
+                        .eq(NoticeMailConfigGrant::getConfigId, configId)
+                        .orderByAsc(NoticeMailConfigGrant::getCredentialId))
+                .stream().map(NoticeMailConfigGrant::getCredentialId).toList();
+    }
+
+    @Override
+    @Transactional
+    public void saveConfigGrants(Long configId, Integer version, Set<Long> credentialIds) {
+        Long tenantId = tenant();
+        NoticeMailConfig config = configs.selectById(configId);
+        version(config, version);
+        if (!credentialIds.isEmpty()) {
+            ApiCredentialProvider provider = credentials.getIfAvailable();
+            require(provider != null && credentialIds.stream().allMatch(id -> provider.belongsToTenant(id, tenantId)),
+                    NoticeMessageCode.CREDENTIAL_UNAVAILABLE);
+        }
+        // 递增配置版本，使修改配置、删除和变更授权使用同一把乐观锁。
+        config.setUpdateTime(LocalDateTime.now());
+        require(configs.updateById(config) == 1, NoticeMessageCode.CONFLICT);
+        deleteGrants(tenantId, configId);
+        for (Long credentialId : credentialIds) {
+            var grant = new NoticeMailConfigGrant();
+            grant.setTenantId(tenantId);
+            grant.setConfigId(configId);
+            grant.setCredentialId(credentialId);
+            grants.insert(grant);
+        }
+    }
+
+    @Override
+    public void checkConfigGrant(Long configId, Long credentialId) {
+        require(grants.exists(Wrappers.<NoticeMailConfigGrant>lambdaQuery()
+                        .eq(NoticeMailConfigGrant::getTenantId, tenant())
+                        .eq(NoticeMailConfigGrant::getConfigId, configId)
+                        .eq(NoticeMailConfigGrant::getCredentialId, credentialId)),
+                NoticeMessageCode.CONFIG_NOT_GRANTED);
     }
 
     /** 按ID获取当前租户启用的邮件模板。 */
@@ -198,6 +251,7 @@ public class MailConfigurationServiceImpl implements MailConfigurationService {
     @Override
     @Transactional
     public void deleteConfig(NoticeVersionRequest request) {
+        Long tenantId = tenant();
         NoticeMailConfig entity = configs.selectById(request.id());
         version(entity, request.version());
         require(
@@ -210,6 +264,14 @@ public class MailConfigurationServiceImpl implements MailConfigurationService {
                                         .setSql("version = version + 1"))
                         == 1,
                 NoticeMessageCode.CONFLICT);
+        deleteGrants(tenantId, entity.getId());
+    }
+
+    /** 配置删除和授权替换在同一事务内清理关联行。 */
+    private void deleteGrants(Long tenantId, Long configId) {
+        grants.delete(Wrappers.<NoticeMailConfigGrant>lambdaQuery()
+                .eq(NoticeMailConfigGrant::getTenantId, tenantId)
+                .eq(NoticeMailConfigGrant::getConfigId, configId));
     }
 
     /** 按版本逻辑删除当前租户的邮件模板。 */

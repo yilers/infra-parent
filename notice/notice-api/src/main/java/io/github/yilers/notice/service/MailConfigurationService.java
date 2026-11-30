@@ -7,6 +7,7 @@ import io.github.yilers.notice.request.MailTemplateSaveRequest;
 import io.github.yilers.notice.request.NoticeVersionRequest;
 
 import java.util.List;
+import java.util.Set;
 
 /** 租户发件配置及邮件模板管理契约。 */
 public interface MailConfigurationService {
@@ -24,6 +25,15 @@ public interface MailConfigurationService {
 
     /** 按ID获取当前租户启用的发件配置。 */
     NoticeMailConfig config(Long id);
+
+    /** 查询同租户内已获准使用这个发件配置的调用凭证。 */
+    List<Long> configGrants(Long configId);
+
+    /** 按版本替换授权名单，空集合表示撤销全部授权。 */
+    void saveConfigGrants(Long configId, Integer version, Set<Long> credentialIds);
+
+    /** 外部提交前检查调用凭证是否获准使用这个发件配置。 */
+    void checkConfigGrant(Long configId, Long credentialId);
 
     /** 按ID获取当前租户启用的邮件模板。 */
     NoticeMailTemplate template(Long id);

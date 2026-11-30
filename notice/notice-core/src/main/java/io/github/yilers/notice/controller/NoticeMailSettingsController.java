@@ -10,6 +10,10 @@ import io.github.yilers.notice.service.*;
 import io.github.yilers.notice.support.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import lombok.RequiredArgsConstructor;
 
@@ -50,6 +54,28 @@ public class NoticeMailSettingsController {
         configurations.deleteConfig(request);
         return Result.ok();
     }
+
+    @GetMapping("/mail-config/grants/{id}")
+    @SaCheckPermission("notice:mail-config:grant")
+    @Operation(summary = "查询发件配置已授权的调用凭证")
+    public Result<List<String>> configGrants(@PathVariable Long id) {
+        return Result.ok(configurations.configGrants(id).stream().map(String::valueOf).toList());
+    }
+
+    @PostMapping("/mail-config/grant")
+    @SaCheckPermission("notice:mail-config:grant")
+    @Operation(summary = "替换发件配置的调用凭证授权名单")
+    public Result<Void> saveConfigGrants(@Valid @RequestBody ConfigGrantRequest request) {
+        configurations.saveConfigGrants(request.configId(), request.version(), request.credentialIds());
+        return Result.ok();
+    }
+
+    @Schema(description = "发件配置授权名单")
+    public record ConfigGrantRequest(
+            @NotNull @Schema(description = "发件配置 ID") Long configId,
+            @NotNull @Schema(description = "当前配置版本") Integer version,
+            @NotNull @Size(max = 200) @Schema(description = "同租户调用凭证 ID；空集合撤销全部授权")
+                    Set<@NotNull Long> credentialIds) {}
 
     @GetMapping("/mail-template/list")
     @SaCheckPermission(

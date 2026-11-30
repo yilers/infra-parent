@@ -17,7 +17,7 @@
 - [MySQL 5.7+](../../sql/migration/20261127_notice.mysql.sql)
 - [PostgreSQL](../../sql/migration/20261127_notice.postgres.sql)
 
-新库只执行对应 `sql/full/` 全量脚本，不叠加执行增量。脚本增加六张表和各租户 infra 应用下的通知菜单，并为现有内置管理员关联按钮。菜单ID按当前最大ID递增，迁移期间禁止并发写入。完整执行后可重跑；IF NOT EXISTS不能修复部分建表后的字段差异，部分失败应核验后补齐。
+新库执行对应 `sql/full/` 全量脚本。通知脚本增加七张表和各租户 infra 应用下的通知菜单，并为现有内置管理员关联按钮。菜单 ID 按当前最大 ID 递增，迁移期间禁止并发写入。已经执行过旧版通知增量脚本的开发库可重跑对应文件，补齐发件配置授权表及菜单权限。
 
 新增租户继续使用现有应用菜单复制机制，不复制 SMTP 凭据、模板、历史消息或收件记录。其他已有租户的通知菜单记录关联租户1模板来源，避免后续模板同步重复新增。
 
@@ -50,6 +50,7 @@ notice.secret-key=${NOTICE_SECRET_KEY:}
 | notice_message | 站内正文、分类、接收范围、冻结快照、发布状态、计划时间、租约 |
 | notice_message_recipient | 每个接收用户一条，姓名快照、首次阅读时间、个人移除时间 |
 | notice_mail_config | 租户 SMTP 配置，授权码 AES-256-GCM 加密且不回显 |
+| notice_mail_config_grant | 当前租户的调用凭证与可使用的 SMTP 配置关联，撤销授权时物理删除 |
 | notice_mail_template | 租户模板编码、主题、正文格式/源码、变量定义 |
 | notice_mail | 一次邮件发送的正文和发件信息快照、变量、计划时间、处理状态 |
 | notice_mail_recipient | 每个邮箱一条，个人变量、发送结果、累计尝试次数、下次重试时间 |
@@ -124,7 +125,62 @@ Long mailId = mailService.sendTemplate(new MailTemplateSendRequest(
 
 示例中的模板变量须与实际保存的模板一致。business_type + business_id用于业务关联，允许一个批次关联多条站内通知和邮件，不加唯一约束。request_id用于同渠道创建幂等，相同请求号必须对应相同请求内容；不同内容拒绝。并发首次创建由唯一索引裁决，冲突请求可按相同request_id重试读取原任务。不要为新的一次提醒复用旧request_id。
 
-业务先发送站内再发送邮件时，可以共用业务类型和批次号，但两个渠道状态独立，不存在“邮件失败撤掉站内消息”的联动。API契约目前是本地Service，不代表已开放跨系统HTTP发送能力。
+业务先发送站内再发送邮件时，可以共用业务类型和批次号。两个渠道分别记录发送状态。
+
+### 跨系统 HTTP 调用
+
+在 `infra-start` 启动的管理端打开「系统管理 → 调用凭证」，为业务系统创建凭证并勾选所需接口权限。邮件还需在「通知中心 → 邮件配置」的记录上点击「授权」，选中该凭证。一个凭证可以授权多个发件配置，调用时用 `configCode` 选定其中一个。配置停用或取消授权后，后续提交会被拒绝。已受理的任务继续按普通任务规则投递。
+
+请求使用 JSON POST 和现有的四个签名头 `X-Api-Key`、`X-Api-Timestamp`、`X-Api-Nonce`、`X-Api-Signature`。租户从凭证恢复，接收范围和发件配置都在该租户内解析。签名示例中的路径和正文替换成实际发送内容。 [系统调用签名示例](../shortlink/README.md#外部系统调用)
+
+| 接口 | 调用凭证权限 | 接收范围 |
+| --- | --- | --- |
+| `POST /open-api/notice/mail/send` | `notice:mail:send` | 在 `recipients` 中提供邮箱 |
+| `POST /open-api/notice/message/publish` | `notice:message:publish` | 按用户、部门、角色定向发布 |
+| `POST /open-api/notice/message/publish-all` | `notice:message:publish-all` | 显式传 `target.all: true`，分类为 `ANNOUNCEMENT` |
+
+三个接口都需要 `requestId`。幂等范围是凭证和渠道，同一凭证重试时应保留请求号及请求内容，使用新的签名时间和 nonce。同号同内容返回原任务 ID，同号不同内容报冲突。不同凭证可独立使用相同请求号。可选的 `businessType`、`businessId` 用于业务追踪，`scheduledTime` 使用北京时间 `yyyy-MM-dd HH:mm:ss`，留空会在事务提交后异步触发。
+
+模板邮件根据模板配置传公共变量 `params`，每个收件人也可带 `params` 覆盖公共变量。SMTP 用户名、授权码和发件地址由发件配置提供。
+
+```json
+{
+  "configCode": "company-mail",
+  "templateCode": "approval_result",
+  "params": {"userName": "张三", "result": "已通过"},
+  "recipients": [{"email": "zhangsan@example.com"}],
+  "businessType": "approval",
+  "businessId": "batch-20261130",
+  "requestId": "approval-mail-001"
+}
+```
+
+普通邮件省略 `templateCode`，直接提供主题和正文，`contentType` 默认 `TEXT`。也可指定 `HTML` 或 `MARKDOWN`。当前外部邮件入口按显式邮箱发送，附件待文件服务接入后支持。
+
+```json
+{
+  "configCode": "company-mail",
+  "subject": "审批提醒",
+  "content": "你有一条待处理的审批。",
+  "recipients": [{"email": "zhangsan@example.com"}],
+  "requestId": "approval-mail-002"
+}
+```
+
+定向站内通知示例。多个目标取并集并去重，用 `includeChildDepartments` 选择是否包含下级部门，`actionUrl` 使用站内相对路径。全员公告请求将 `target` 改为 `{"all": true}`，将 `messageType` 改为 `ANNOUNCEMENT` 或省略，再调用全员入口。
+
+```json
+{
+  "title": "待审批",
+  "content": "你有一条待处理的审批。",
+  "messageType": "APPROVAL",
+  "target": {"userIds": ["10"]},
+  "actionUrl": "/flow/todo",
+  "requestId": "approval-notice-001"
+}
+```
+
+成功响应的 `data` 是字符串任务 ID，表示任务已经受理。邮件投递结果和站内通知发布状态可在通知管理查看。
 
 ## 页面与权限
 
@@ -134,6 +190,7 @@ Long mailId = mailService.sendTemplate(new MailTemplateSendRequest(
 - notice:mail:list/edit/send/delete：邮件管理，send包含失败重试。
 - notice:mail-config:list/edit/delete：发件配置。
 - notice:mail-template:list/edit/delete/test：模板和测试发送。
+- notice:mail-config:grant：授权调用凭证使用发件配置。授权界面还需要 `system:api-credential:list` 查询本租户的凭证。
 
 所有管理接口同时受租户插件约束。接收人目录只对具备消息/邮件编辑权限的人开放。未安装notice-core的宿主，前端铃铛静默隐藏；正式启用本模块前必须先执行SQL。
 
@@ -150,6 +207,5 @@ Long mailId = mailService.sendTemplate(new MailTemplateSendRequest(
 ## 后续扩展
 
 - 短信、钉钉和飞书尚未实现，后续按渠道增加模板、发送内容和接收记录，不把外部手机号或邮箱强制映射成UPM用户。
-- 外部HTTP发送入口及API Key认证尚未接入；当前业务通过 `notice-api` 的本地Service契约调用。
 - 独立 `notice-start` 在产生单独部署需求时再创建，不提前添加空启动器。
-- 早期规划的通用 `notice_template`、`notice_task`、`notice_record` 不再使用，以当前六张业务表、任务状态和租约为准。
+- 发布和发送进度由现有业务表中的任务状态和租约维护。

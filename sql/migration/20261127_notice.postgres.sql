@@ -154,6 +154,19 @@ COMMENT ON COLUMN notice_mail_config.description IS '说明';
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_notice_mail_config_code ON notice_mail_config (tenant_id,code) WHERE deleted=0;
 
+CREATE TABLE IF NOT EXISTS notice_mail_config_grant (
+    id BIGINT NOT NULL PRIMARY KEY,
+    tenant_id BIGINT NOT NULL,
+    config_id BIGINT NOT NULL,
+    credential_id BIGINT NOT NULL,
+    CONSTRAINT uk_notice_mail_config_grant UNIQUE (tenant_id,config_id,credential_id)
+);
+
+COMMENT ON TABLE notice_mail_config_grant IS 'SMTP发件配置调用授权';
+COMMENT ON COLUMN notice_mail_config_grant.tenant_id IS '所属租户';
+COMMENT ON COLUMN notice_mail_config_grant.config_id IS 'SMTP发件配置ID';
+COMMENT ON COLUMN notice_mail_config_grant.credential_id IS '系统调用凭证ID';
+
 CREATE TABLE IF NOT EXISTS notice_mail_template (
     id BIGINT NOT NULL PRIMARY KEY,
     tenant_id BIGINT NOT NULL,
@@ -466,6 +479,10 @@ FROM upm_application a JOIN upm_permission p ON p.app_id=a.id AND p.tenant_id=a.
 INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permission_type,menu_url,menu_icon,component,permission_code,sort_number,device,operable,usable,deleted,version)
 SELECT (SELECT COALESCE(MAX(id),0) FROM upm_permission)+ROW_NUMBER() OVER (ORDER BY a.tenant_id,a.id),p.id,a.id,a.tenant_id,'删除邮件配置',2,'','','','notice:mail-config:delete',2,'web',1,1,0,1
 FROM upm_application a JOIN upm_permission p ON p.app_id=a.id AND p.tenant_id=a.tenant_id AND p.device='web' AND p.deleted=0 AND p.menu_url='config' WHERE a.code='infra' AND a.deleted=0 AND p.component='notice/config/index' AND NOT EXISTS (SELECT 1 FROM upm_permission x WHERE x.app_id=a.id AND x.tenant_id=a.tenant_id AND x.device='web' AND x.deleted=0 AND x.permission_code='notice:mail-config:delete');
+
+INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permission_type,menu_url,menu_icon,component,permission_code,sort_number,device,operable,usable,deleted,version)
+SELECT (SELECT COALESCE(MAX(id),0) FROM upm_permission)+ROW_NUMBER() OVER (ORDER BY a.tenant_id,a.id),p.id,a.id,a.tenant_id,'授权发件配置',2,'','','','notice:mail-config:grant',3,'web',1,1,0,1
+FROM upm_application a JOIN upm_permission p ON p.app_id=a.id AND p.tenant_id=a.tenant_id AND p.device='web' AND p.deleted=0 AND p.menu_url='config' WHERE a.code='infra' AND a.deleted=0 AND p.component='notice/config/index' AND NOT EXISTS (SELECT 1 FROM upm_permission x WHERE x.app_id=a.id AND x.tenant_id=a.tenant_id AND x.device='web' AND x.deleted=0 AND x.permission_code='notice:mail-config:grant');
 
 INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permission_type,menu_url,menu_icon,component,permission_code,sort_number,device,operable,usable,deleted,version)
 SELECT (SELECT COALESCE(MAX(id),0) FROM upm_permission)+ROW_NUMBER() OVER (ORDER BY a.tenant_id,a.id),p.id,a.id,a.tenant_id,'编辑模板',2,'','','','notice:mail-template:edit',1,'web',1,1,0,1

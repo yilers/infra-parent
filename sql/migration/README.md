@@ -204,4 +204,4 @@ GROUP BY t.id;
 
 ## Notice站内消息与邮件（20261127）
 
-执行 `20261127_notice.mysql.sql` 或 `20261127_notice.postgres.sql`，新增6张表、infra应用通知中心菜单和管理员授权。执行前备份、停止写入；完整成功后可重复执行，部分失败须核验结构后补齐。新库只执行全量脚本。执行后重新登录刷新菜单，再配置 `notice.task.enabled=true`；邮件需额外配置SMTP和 `notice.secret-key`。核验步骤见 [Notice接入说明](../../doc/notice/README.md)。
+执行 `20261127_notice.mysql.sql` 或 `20261127_notice.postgres.sql`，新增7张表、infra应用通知中心菜单和管理员授权。已执行过旧版 Notice 脚本的开发库可重跑同一文件补齐 `notice_mail_config_grant` 和 `notice:mail-config:grant`。执行前备份、停止写入，部分失败须核验结构后补齐。新库只执行全量脚本。执行后重新登录刷新菜单，再配置 `notice.task.enabled=true`。邮件需额外配置 SMTP 和 `notice.secret-key`。核验步骤见 [Notice接入说明](../../doc/notice/README.md)。

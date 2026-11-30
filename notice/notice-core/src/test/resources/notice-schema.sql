@@ -47,6 +47,13 @@ reply_to VARCHAR(255) NULL,
 usable SMALLINT NOT NULL DEFAULT 1,
 description VARCHAR(500) NULL
 );
+CREATE TABLE notice_mail_config_grant (
+id BIGINT NOT NULL PRIMARY KEY,
+tenant_id BIGINT NOT NULL,
+config_id BIGINT NOT NULL,
+credential_id BIGINT NOT NULL,
+UNIQUE(tenant_id,config_id,credential_id)
+);
 CREATE TABLE notice_mail_template (
 id BIGINT NOT NULL PRIMARY KEY,
 tenant_id BIGINT NOT NULL,

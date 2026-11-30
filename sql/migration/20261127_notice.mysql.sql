@@ -59,6 +59,15 @@ CREATE TABLE IF NOT EXISTS notice_mail_config (
     UNIQUE KEY uk_notice_mail_config_code (tenant_id,active_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='租户SMTP发件配置';
 
+CREATE TABLE IF NOT EXISTS notice_mail_config_grant (
+    id BIGINT NOT NULL COMMENT '主键ID',
+    tenant_id BIGINT NOT NULL COMMENT '所属租户',
+    config_id BIGINT NOT NULL COMMENT 'SMTP发件配置ID',
+    credential_id BIGINT NOT NULL COMMENT '系统调用凭证ID',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_notice_mail_config_grant (tenant_id,config_id,credential_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SMTP发件配置调用授权';
+
 CREATE TABLE IF NOT EXISTS notice_mail_template (
     id BIGINT NOT NULL PRIMARY KEY COMMENT '主键ID',
     tenant_id BIGINT NOT NULL COMMENT '所属租户',
@@ -239,6 +248,12 @@ SET @notice_next=(SELECT COALESCE(MAX(id),0) FROM upm_permission);
 INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permission_type,menu_url,menu_icon,component,permission_code,sort_number,device,operable,usable,deleted,version)
 SELECT (@notice_next:=@notice_next+1),p.id,a.id,a.tenant_id,'删除邮件配置',2,'','','','notice:mail-config:delete',2,'web',1,1,0,1
 FROM upm_application a JOIN upm_permission p ON p.app_id=a.id AND p.tenant_id=a.tenant_id AND p.device='web' AND p.deleted=0 AND p.menu_url='config' WHERE a.code='infra' AND a.deleted=0 AND p.component='notice/config/index' AND NOT EXISTS (SELECT 1 FROM upm_permission x WHERE x.app_id=a.id AND x.tenant_id=a.tenant_id AND x.device='web' AND x.deleted=0 AND x.permission_code='notice:mail-config:delete');
+
+SET @notice_next=(SELECT COALESCE(MAX(id),0) FROM upm_permission);
+
+INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permission_type,menu_url,menu_icon,component,permission_code,sort_number,device,operable,usable,deleted,version)
+SELECT (@notice_next:=@notice_next+1),p.id,a.id,a.tenant_id,'授权发件配置',2,'','','','notice:mail-config:grant',3,'web',1,1,0,1
+FROM upm_application a JOIN upm_permission p ON p.app_id=a.id AND p.tenant_id=a.tenant_id AND p.device='web' AND p.deleted=0 AND p.menu_url='config' WHERE a.code='infra' AND a.deleted=0 AND p.component='notice/config/index' AND NOT EXISTS (SELECT 1 FROM upm_permission x WHERE x.app_id=a.id AND x.tenant_id=a.tenant_id AND x.device='web' AND x.deleted=0 AND x.permission_code='notice:mail-config:grant');
 
 SET @notice_next=(SELECT COALESCE(MAX(id),0) FROM upm_permission);
 

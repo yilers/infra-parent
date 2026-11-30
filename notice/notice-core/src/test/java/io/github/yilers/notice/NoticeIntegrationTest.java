@@ -9,6 +9,9 @@ import com.baomidou.mybatisplus.extension.plugins.inner.*;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
 
 import io.github.yilers.notice.config.*;
+import io.github.yilers.auth.api.ApiCallerContext;
+import io.github.yilers.auth.api.ApiCredentialIdentity;
+import io.github.yilers.auth.api.ApiCredentialProvider;
 import io.github.yilers.notice.controller.NoticeInboxController;
 import io.github.yilers.notice.controller.NoticeMessageController;
 import io.github.yilers.notice.entity.*;
@@ -30,6 +33,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -46,7 +50,76 @@ import java.util.*;
 class NoticeIntegrationTest {
     @AfterEach
     void clear() {
+        ApiCallerContext.clear();
         RequestContextHolder.clear();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MySQL", "PostgreSQL"})
+    void externalMailRequiresConfigGrantAndScopesIdempotencyByCredential(String mode) throws Exception {
+        try (Fixture f = new Fixture(mode)) {
+            f.login(1, 10);
+            Long configId = f.settings.saveConfig(new MailConfigSaveRequest(
+                    null, null, "SMTP", "api-mail", "smtp.example.com", 465, "TLS",
+                    "user", "secret", "sender@example.com", "UPM", null, 1, null));
+            Integer version = f.settings.config(configId).getVersion();
+            assertThrows(CommonException.class, () -> f.settings.saveConfigGrants(configId, version, Set.of(300L)));
+            f.settings.saveConfigGrants(configId, version, Set.of(101L, 102L));
+            assertEquals(List.of(101L, 102L), f.settings.configGrants(configId));
+            assertThrows(CommonException.class, () -> f.settings.saveConfigGrants(configId, version, Set.of()));
+
+            var request = externalMail("Hello");
+            assertThrows(CommonException.class, () -> f.external.sendMail(request));
+            f.callAs(1, 103);
+            assertThrows(CommonException.class, () -> f.external.sendMail(request));
+            f.callAs(1, 101);
+            Long first = f.external.sendMail(request);
+            assertEquals(first, f.external.sendMail(request));
+            assertThrows(CommonException.class, () -> f.external.sendMail(externalMail("Changed")));
+            Long templateId = f.settings.saveTemplate(new MailTemplateSaveRequest(
+                    null, null, "提醒模板", "reminder", "Hello ${name}", "TEXT", "Reminder for ${name}",
+                    List.of(new TemplateVariable("name", "姓名", true, "测试")), 1, null));
+            var templateMail = new ExternalMailRequest("api-mail", "reminder", null, null, null,
+                    Map.of("name", "张三"), request.recipients(), null, null, "template-request", null);
+            Long templateTask = f.external.sendMail(templateMail);
+            assertEquals(templateId, f.mail.detail(templateTask).getTemplateId());
+            assertEquals("Hello 张三", f.mail.preview(templateTask).subject());
+            assertEquals(templateTask, f.external.sendMail(templateMail));
+            f.callAs(1, 102);
+            assertNotEquals(first, f.external.sendMail(request));
+            f.callAs(2, 300);
+            assertThrows(CommonException.class, () -> f.external.sendMail(request));
+            f.login(1, 10);
+            f.settings.saveConfigGrants(configId, f.settings.config(configId).getVersion(), Set.of());
+            f.callAs(1, 101);
+            assertThrows(CommonException.class, () -> f.external.sendMail(request));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MySQL", "PostgreSQL"})
+    void externalMessageRequiresExplicitAllAudienceOnDedicatedEntry(String mode) throws Exception {
+        try (Fixture f = new Fixture(mode)) {
+            f.callAs(1, 101);
+            var all = new ExternalMessageRequest("公告", "正文", null, null,
+                    new NoticeTarget(true, List.of(), List.of(), List.of(), false),
+                    null, null, null, "message-001", null);
+            assertThrows(CommonException.class, () -> f.external.publishMessage(all, false));
+            Long id = f.external.publishMessage(all, true);
+            assertEquals(id, f.external.publishMessage(all, true));
+            assertEquals("ANNOUNCEMENT", f.messages.detail(id).getMessageType());
+            var targeted = new ExternalMessageRequest("通知", "正文", null, null,
+                    new NoticeTarget(false, List.of(10L), List.of(), List.of(), false),
+                    "/flow/todo", null, null, "message-002", null);
+            assertThrows(CommonException.class, () -> f.external.publishMessage(targeted, true));
+            assertEquals("BUSINESS", f.messages.detail(f.external.publishMessage(targeted, false)).getMessageType());
+        }
+    }
+
+    private ExternalMailRequest externalMail(String content) {
+        return new ExternalMailRequest("api-mail", null, "Subject", content, null, null,
+                List.of(new MailReceiver(null, "a@example.com", null, null)),
+                null, null, "external-request", null);
     }
 
     @Test
@@ -561,6 +634,7 @@ class NoticeIntegrationTest {
         final NoticeTasks tasks;
         final MailService mail;
         final MailConfigurationService settings;
+        final NoticeExternalService external;
         final FakeSender sender = new FakeSender();
         boolean tenantAvailable = true;
         List<NoticeUser> audience =
@@ -599,6 +673,19 @@ class NoticeIntegrationTest {
             properties.setBatchSize(1);
             properties.setSecretKey(Base64.getEncoder().encodeToString(new byte[32]));
             var renderer = new MailRenderer();
+            var credentialBeans = new StaticListableBeanFactory();
+            credentialBeans.addBean("credentials", new ApiCredentialProvider() {
+                @Override
+                public ApiCredentialIdentity findByAccessKey(String accessKey) {
+                    return null;
+                }
+
+                @Override
+                public boolean belongsToTenant(Long credentialId, Long tenantId) {
+                    return tenantId.equals(1L) && Set.of(101L, 102L, 103L).contains(credentialId)
+                            || tenantId.equals(2L) && credentialId.equals(300L);
+                }
+            });
             NoticeDataProvider provider =
                     new NoticeDataProvider() {
                         public boolean isTenantAvailable() {
@@ -626,7 +713,10 @@ class NoticeIntegrationTest {
                         }
 
                         public List<NoticeDirectoryEntry> findEntries(DirectoryType type, List<Long> ids) {
-                            return List.of();
+                            if (type != DirectoryType.USER) return List.of();
+                            return findUsersByIds(ids).stream()
+                                    .map(user -> new NoticeDirectoryEntry(user.id(), user.name(), null))
+                                    .toList();
                         }
 
                         public NoticePage<NoticeDirectoryEntry> search(
@@ -655,7 +745,9 @@ class NoticeIntegrationTest {
                                     session.getMapper(NoticeMailTemplateMapper.class),
                                     new MailSecretCipher(properties),
                                     support,
-                                    renderer),
+                                    renderer,
+                                    session.getMapper(NoticeMailConfigGrantMapper.class),
+                                    credentialBeans.getBeanProvider(ApiCredentialProvider.class)),
                             tx);
             mail =
                     transactional(
@@ -670,6 +762,7 @@ class NoticeIntegrationTest {
                                     properties,
                                     event -> events.publishEvent(event)),
                             tx);
+            external = new NoticeExternalServiceImpl(settings, mail, messages, support);
             tasks =
                     new NoticeTasks(
                             session.getMapper(NoticeTaskMapper.class),
@@ -698,9 +791,16 @@ class NoticeIntegrationTest {
         }
 
         void login(long tenant, long user) {
+            ApiCallerContext.clear();
             RequestContextHolder.clear();
             RequestContextHolder.setTenantId(tenant);
             RequestContextHolder.setUserId(user);
+        }
+
+        void callAs(long tenant, long credential) {
+            RequestContextHolder.clear();
+            RequestContextHolder.setTenantId(tenant);
+            ApiCallerContext.set(new ApiCallerContext.Caller(credential, tenant));
         }
 
         public void close() {
