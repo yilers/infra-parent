@@ -14,10 +14,13 @@ import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.upm.dto.UserRoleListDTO;
 import io.github.yilers.upm.entity.Role;
 import io.github.yilers.upm.entity.UserRole;
+import io.github.yilers.upm.i18n.UpmMessage;
 import io.github.yilers.upm.mapper.UserRoleMapper;
+import io.github.yilers.web.exception.CommonException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -42,16 +45,23 @@ public class UserRoleServiceImpl extends ServiceImpl<UserRoleMapper, UserRole> i
     }
 
     @Override
+    @Transactional
     public void saveUserRoleRelation(Long userId, List<Long> roleIdList) {
         if (CollUtil.isNotEmpty(roleIdList)) {
-            Set<UserRole> userRoleSet = new LinkedHashSet<>();
-            for (Long roleId : roleIdList) {
+            // 先按角色 ID 去重，实体的相等判断包含 Active Record 父类。
+            Set<Long> uniqueRoleIds = new LinkedHashSet<>(roleIdList);
+            List<UserRole> userRoles = new ArrayList<>(uniqueRoleIds.size());
+            for (Long roleId : uniqueRoleIds) {
                 UserRole userRole = new UserRole();
                 userRole.setUserId(userId);
                 userRole.setRoleId(roleId);
-                userRoleSet.add(userRole);
+                userRoles.add(userRole);
             }
-            userRoleMapper.insertBatchSomeColumn(userRoleSet);
+            // 行数不符时与调用方的用户变更一起回滚。
+            int insertedCount = userRoleMapper.insertBatchSomeColumn(userRoles);
+            if (insertedCount != userRoles.size()) {
+                throw new CommonException(UpmMessage.USER_BATCH_ROLE_SAVE_FAILED);
+            }
         }
     }
 

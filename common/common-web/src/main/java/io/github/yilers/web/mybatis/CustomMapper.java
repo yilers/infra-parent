@@ -8,7 +8,8 @@ import java.util.Collection;
 
 public interface CustomMapper<T> extends BaseMapper<T> {
 
-    Integer insertBatchSomeColumn(@Param("list") Collection<T> batchList);
+    /** 批量插入并返回受影响行数。 */
+    int insertBatchSomeColumn(@Param("list") Collection<T> batchList);
 
     /** 按主键物理删除记录，返回受影响行数。 */
     int forceDeleteById(@Param("id") Serializable id);
