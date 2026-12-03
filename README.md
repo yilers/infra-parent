@@ -63,7 +63,8 @@ infra-parent
 │   ├── common-api        # 跨模块公共 API 模型
 │   ├── common-auth       # Sa-Token 认证授权封装
 │   ├── common-redisson   # Redisson、分布式锁和限流
-│   └── common-web        # Web、MyBatis Plus、数据权限和 API 文档
+│   ├── common-web        # Web、MyBatis Plus、数据权限和 API 文档
+│   └── common-sso-client # 独立业务应用按需引入的 SSO 客户端
 ├── upm
 │   ├── upm-api           # UPM 实体、请求响应对象和服务契约
 │   ├── upm-core          # UPM 业务、HTTP 接口、SSO Server 和内置前端
@@ -228,7 +229,7 @@ UPM 与业务系统不需要共享 Redis，客户端密钥只允许保存在业�
 
 完整协议、安全边界和接口示例见 [SSO 接入文档](doc/upm/SSO.md)。
 
-新业务应用的配置步骤、后端及前端代码示例、联调排查见 [SSO Client 接入指南](doc/upm/SSO_CLIENT.md)。
+独立业务应用可按需引入 `common-sso-client`，使用 UPM 登录和应用权限，并建立自己的 Sa-Token 会话。接入方式见 [客户端 JAR 使用指南](doc/upm/SSO_CLIENT.md)、[手工实现指南](doc/upm/SSO_CLIENT_MANUAL.md) 和 [前端接入指南](doc/upm/SSO_CLIENT_FRONTEND.md)。
 
 ## 钉钉第三方登录
 

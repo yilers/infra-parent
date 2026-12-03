@@ -15,7 +15,9 @@
 ### UPM专题
 
 - [SSO认证中心](upm/SSO.md)
-- [SSO客户端接入](upm/SSO_CLIENT.md)
+- [SSO 客户端 JAR 接入](upm/SSO_CLIENT.md)
+- [SSO 客户端手工实现](upm/SSO_CLIENT_MANUAL.md)
+- [SSO 业务前端接入](upm/SSO_CLIENT_FRONTEND.md)
 - [第三方登录与绑定](upm/THIRD_AUTH.md)
 - [租户应用菜单同步](upm/TENANT_PERMISSION_SYNC.md)
 - [字段权限](upm/FIELD_PERMISSION.md)

@@ -1,6 +1,6 @@
 # UPM 单点登录设计
 
-业务应用的配置步骤、Spring Boot 后端和浏览器代码示例见 [SSO Client 接入指南](SSO_CLIENT.md)。本文说明 UPM 认证中心的协议与安全边界。
+业务应用可参考 [客户端 JAR 使用指南](SSO_CLIENT.md)、[手工实现指南](SSO_CLIENT_MANUAL.md) 和 [前端接入指南](SSO_CLIENT_FRONTEND.md)。本文说明 UPM 认证中心的协议与安全边界。
 
 ## 目标
 
@@ -99,7 +99,7 @@ Content-Type: application/json
 业务后端按 Sa-Token SSO Client 模式三，以 `client` 和客户端密钥签名调用：
 
 ```http
-POST /sso/pushS
+GET /sso/pushS
 ```
 
 请求参数、签名、ticket 一次性消费和单点注销登记均使用 Sa-Token 原生协议。成功响应中的 `upmContext` 包含：

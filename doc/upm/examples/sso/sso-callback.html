@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>统一登录</title>
+</head>
+<body>
+  <p id="status" role="status">正在登录…</p>
+  <a id="retry" href="/login.html" hidden>返回登录页</a>
+  <script type="module">
+    import { finishSso } from './sso-client.mjs';
+
+    try {
+      const token = await finishSso();
+      localStorage.setItem('oa:sso-token', JSON.stringify(token));
+      // 使用业务前端自己的首页路由。
+      location.replace('/home.html');
+    } catch (error) {
+      document.getElementById('status').textContent = error.message;
+      document.getElementById('retry').hidden = false;
+    }
+  </script>
+</body>
+</html>

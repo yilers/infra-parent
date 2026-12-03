@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>业务系统登录</title>
+</head>
+<body>
+  <button id="login" type="button">统一登录</button>
+  <p id="status" role="status"></p>
+  <script type="module">
+    import { startSso } from './sso-client.mjs';
+
+    const button = document.getElementById('login');
+    const status = document.getElementById('status');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      status.textContent = '正在打开统一登录…';
+      try {
+        await startSso();
+      } catch (error) {
+        status.textContent = error.message;
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
