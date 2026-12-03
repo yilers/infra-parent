@@ -9,9 +9,9 @@
 
 **业务登录页和业务回调页必须同源、同标签页。** 同源指协议、主机、端口都一致。生产环境使用 HTTPS，本地可用 `http://127.0.0.1` 或 `http://localhost`，登录和回调始终选同一个。应用密钥留在业务后端。注销推送走 UPM 后端到业务后端的直连。
 
-## 内嵌 HTML
+## 前后端不分离（内嵌 HTML）
 
-适合业务后端直接提供 HTML 静态资源的项目，例如 jzy-platform。在业务后端的 `src/main/resources/static/` 放入这三个示例文件：
+前后端不分离时，业务后端直接提供登录页和回调页。在业务后端的 `src/main/resources/static/` 放入这三个示例文件：
 
 - [login.html](examples/sso/login.html) 实现「统一登录」按钮。已有登录页时，可以只迁入按钮和脚本调用。
 - [sso-callback.html](examples/sso/sso-callback.html) 接收回调并写入业务 token。把文件里的 `/home.html` 改为业务首页路径，`/login.html` 改为失败后回退的登录路径。
