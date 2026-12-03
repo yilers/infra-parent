@@ -4,10 +4,12 @@ import cn.dev33.satoken.annotation.*;
 
 import io.github.yilers.core.util.Result;
 import io.github.yilers.notice.entity.*;
+import io.github.yilers.notice.i18n.NoticeMessageCode;
 import io.github.yilers.notice.model.*;
 import io.github.yilers.notice.request.*;
 import io.github.yilers.notice.service.*;
 import io.github.yilers.notice.support.*;
+import io.github.yilers.web.exception.CommonException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -16,7 +18,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -25,6 +29,7 @@ import java.util.*;
 @RestController
 @RequestMapping("/notice")
 @RequiredArgsConstructor
+@Slf4j
 @Tag(name = "邮件配置与模板")
 public class NoticeMailSettingsController {
     private final MailConfigurationService configurations;
@@ -114,6 +119,7 @@ public class NoticeMailSettingsController {
     @SaCheckPermission("notice:mail-template:test")
     @Operation(summary = "发送一封真实测试邮件")
     public Result<Void> test(@RequestBody MailTestRequest request) {
+        String recipient = NoticeSupport.email(request.email());
         var config = configurations.config(request.configId());
         var preview = renderer.render(request.preview());
         try {
@@ -122,12 +128,15 @@ public class NoticeMailSettingsController {
                     config.getFromAddress(),
                     config.getFromName(),
                     config.getReplyTo(),
-                    NoticeSupport.email(request.email()),
+                    recipient,
                     preview,
                     null);
         } catch (Exception e) {
-            throw new io.github.yilers.web.exception.CommonException(
-                    io.github.yilers.notice.i18n.NoticeMessageCode.TEST_FAILED);
+            // SMTP 异常消息可能包含地址或服务器返回内容，只记录异常类型供排查。
+            log.warn("测试邮件发送失败 tenant={} config={} errorType={} rootCauseType={}",
+                    config.getTenantId(), config.getId(), e.getClass().getName(),
+                    NestedExceptionUtils.getMostSpecificCause(e).getClass().getName());
+            throw new CommonException(NoticeMessageCode.TEST_FAILED);
         }
         return Result.ok();
     }
