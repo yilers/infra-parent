@@ -20,6 +20,7 @@
         <module>common-auth</module>
         <module>common-redisson</module>
         <module>common-web</module>
+        <module>common-sso-client</module>
         <module>common-core</module>
         <module>common-api</module>
     </modules>
