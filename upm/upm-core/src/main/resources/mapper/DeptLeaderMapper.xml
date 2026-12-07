@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="io.github.yilers.upm.mapper.DeptLeaderMapper">
+
+    <!-- 以任职记录为主表，批量加载主管标签需要的用户姓名、任职部门和用户归属部门。 -->
+    <select id="findCurrentResponsesByUserIds" resultType="io.github.yilers.upm.response.DeptLeaderResponse">
+        SELECT l.dept_id AS deptId,
+               CASE WHEN d.id IS NULL THEN '已删除部门' ELSE d.dept_name END AS deptName,
+               l.user_id AS userId,
+               CASE WHEN u.id IS NULL THEN '已删除用户' ELSE u.name END AS userName,
+               CASE WHEN ud.id IS NULL THEN '已删除部门' ELSE ud.dept_name END AS userDeptName,
+               l.leader_type AS leaderType,
+               l.start_date AS startDate
+        FROM upm_dept_leader l
+        LEFT JOIN upm_dept d ON d.id = l.dept_id AND d.deleted = 0
+        LEFT JOIN upm_user u ON u.id = l.user_id AND u.deleted = 0
+        LEFT JOIN upm_dept ud ON ud.id = u.dept_id AND ud.deleted = 0
+        WHERE l.user_id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+          AND l.start_date &lt;= #{today}
+          AND (l.end_date IS NULL OR l.end_date &gt; #{today})
+        ORDER BY l.leader_type ASC, l.dept_id ASC
+    </select>
+
+</mapper>

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.github.yilers.upm.entity.DeptLeader;
 import io.github.yilers.upm.mapper.DeptLeaderMapper;
+import io.github.yilers.upm.response.DeptLeaderResponse;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -53,5 +54,13 @@ public class DeptLeaderServiceImpl extends ServiceImpl<DeptLeaderMapper, DeptLea
                 .and(query -> query.isNull(DeptLeader::getEndDate)
                         .or().gt(DeptLeader::getEndDate, today))
                 .orderByAsc(DeptLeader::getLeaderType, DeptLeader::getDeptId));
+    }
+
+    @Override
+    public List<DeptLeaderResponse> findCurrentResponsesByUserIds(List<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return List.of();
+        }
+        return baseMapper.findCurrentResponsesByUserIds(userIds, LocalDate.now());
     }
 }

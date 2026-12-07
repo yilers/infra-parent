@@ -2,6 +2,7 @@ package io.github.yilers.upm.service;
 
 import com.baomidou.mybatisplus.spring.service.IService;
 import io.github.yilers.upm.entity.DeptLeader;
+import io.github.yilers.upm.response.DeptLeaderResponse;
 
 import java.util.List;
 
@@ -15,4 +16,7 @@ public interface DeptLeaderService extends IService<DeptLeader> {
     List<DeptLeader> findCurrentByDeptIds(List<Long> deptIds);
 
     List<DeptLeader> findCurrentByUserIds(List<Long> userIds);
+
+    /** 按用户 ID 批量查询当前任职及其展示信息。 */
+    List<DeptLeaderResponse> findCurrentResponsesByUserIds(List<Long> userIds);
 }

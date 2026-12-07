@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 部门主管设置与展示。主管关系不自动赋予角色或部门数据权限。
@@ -165,15 +166,8 @@ public class DeptLeaderHandler {
     }
 
     public Map<Long, List<DeptLeaderResponse>> findCurrentByUserIds(List<Long> userIds) {
-        List<DeptLeader> assignments = deptLeaderService.findCurrentByUserIds(userIds);
-        Set<Long> deptIds = new HashSet<>();
-        assignments.forEach(leader -> deptIds.add(leader.getDeptId()));
-        Map<Long, Dept> deptMap = loadDeptMap(deptIds);
-        Map<Long, List<DeptLeaderResponse>> result = new HashMap<>();
-        for (DeptLeaderResponse response : toResponses(assignments, deptMap)) {
-            result.computeIfAbsent(response.getUserId(), ignored -> new ArrayList<>()).add(response);
-        }
-        return result;
+        return deptLeaderService.findCurrentResponsesByUserIds(userIds).stream()
+                .collect(Collectors.groupingBy(DeptLeaderResponse::getUserId));
     }
 
     private Dept checkDeptScope(Long deptId) {
