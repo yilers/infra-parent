@@ -1,5 +1,6 @@
 package io.github.yilers.upm.request;
 
+import io.github.yilers.api.permission.field.FieldPermission;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -31,9 +32,11 @@ public class UserBatchRowRequest {
     private List<Long> roleIdList;
 
     @Schema(description = "手机号码")
+    @FieldPermission(resource = "system:user", resourceName = "用户资料", field = "phone", fieldName = "手机号")
     private String phone;
 
     @Schema(description = "邮箱")
+    @FieldPermission(resource = "system:user", resourceName = "用户资料", field = "email", fieldName = "邮箱")
     private String email;
 
     @Schema(description = "性别 1-男 0-女")

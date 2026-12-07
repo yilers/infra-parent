@@ -1,4 +1,4 @@
-package io.github.yilers.api.field;
+package io.github.yilers.api.permission.field;
 
 import java.util.Map;
 

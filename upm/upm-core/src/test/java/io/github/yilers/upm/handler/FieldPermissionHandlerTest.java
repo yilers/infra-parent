@@ -3,7 +3,7 @@ package io.github.yilers.upm.handler;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import io.github.yilers.api.field.*;
+import io.github.yilers.api.permission.field.*;
 import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.upm.entity.*;
 import io.github.yilers.upm.request.RoleFieldRequest;
@@ -21,7 +21,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** 验证角色字段权限并集、租户边界及不能越过当前人的授权上限。 */
+/** 验证角色字段限制合并、租户边界及不能越过当前人的授权上限。 */
 class FieldPermissionHandlerTest {
     private final FieldService fields = mock(FieldService.class);
     private final RoleFieldService grants = mock(RoleFieldService.class);
@@ -29,7 +29,7 @@ class FieldPermissionHandlerTest {
     private final UserRoleService users = mock(UserRoleService.class);
     private final TenantService tenants = mock(TenantService.class);
     private final FieldPermissionHandler handler = new FieldPermissionHandler(fields, grants, roles, users, tenants,
-            List.of(() -> FieldDefinition.fromResponse(UserManagementResponse.class)));
+            List.of(() -> FieldDefinition.fromType(UserManagementResponse.class)));
 
     @BeforeEach
     void setup() {
@@ -46,9 +46,7 @@ class FieldPermissionHandlerTest {
         field.setTenantId(1L);
         field.setResourceCode("system:user");
         field.setFieldCode("phone");
-        field.setMaskType("PHONE");
         field.setUsable(CommonConst.YES);
-        field.setWriteSupported(true);
         when(fields.list()).thenReturn(List.of(field));
         when(roles.update(org.mockito.ArgumentMatchers.<Wrapper<Role>>any())).thenReturn(true);
     }
@@ -74,23 +72,23 @@ class FieldPermissionHandlerTest {
 
     @Test
     void combinesRoleGrants() {
-        var masked = grant(FieldViewMode.MASKED, false);
-        var full = grant(FieldViewMode.FULL, true);
-        full.setRoleId(11L);
+        var masked = grant(FieldViewMode.MASKED, FieldMaskRule.Mode.FROM_START);
+        var fromEnd = grant(FieldViewMode.MASKED, FieldMaskRule.Mode.FROM_END);
+        fromEnd.setRoleId(11L);
         UserRole first = new UserRole();
         first.setRoleId(10L);
         UserRole second = new UserRole();
         second.setRoleId(11L);
         when(users.list(org.mockito.ArgumentMatchers.<Wrapper<UserRole>>any())).thenReturn(List.of(first, second));
         when(roles.listByIds(anyCollection())).thenReturn(List.of(role(10L, "employee"), role(11L, "manager")));
-        when(grants.list(org.mockito.ArgumentMatchers.<Wrapper<RoleField>>any())).thenReturn(List.of(masked, full));
-        assertEquals(FieldAccess.FULL, handler.currentAccess().get("system:user:phone"));
+        when(grants.list(org.mockito.ArgumentMatchers.<Wrapper<RoleField>>any())).thenReturn(List.of(masked, fromEnd));
+        assertEquals(2, handler.currentAccess().get("system:user:phone").maskRules().size());
     }
 
     @Test
-    void hidingFieldPhysicallyRemovesOnlySubmittedGrant() {
+    void makingFieldFullyVisiblePhysicallyRemovesOnlyTheSubmittedRestriction() {
         when(roles.listByIds(anyCollection())).thenReturn(List.of(role(10L, CommonConst.TENANT_ADMIN_ROLE_CODE)));
-        handler.save(request(FieldViewMode.HIDDEN, false));
+        handler.save(request(FieldViewMode.FULL));
         verify(grants).remove(org.mockito.ArgumentMatchers.<Wrapper<RoleField>>any());
         verify(grants, never()).save(any(RoleField.class));
     }
@@ -99,7 +97,7 @@ class FieldPermissionHandlerTest {
     void grantingFieldRemovesOldAssociationThenCreatesNewOne() {
         when(roles.listByIds(anyCollection())).thenReturn(List.of(role(10L, CommonConst.TENANT_ADMIN_ROLE_CODE)));
         when(grants.save(any(RoleField.class))).thenReturn(true);
-        handler.save(request(FieldViewMode.MASKED, false));
+        handler.save(request(FieldViewMode.MASKED));
         var order = inOrder(grants);
         order.verify(grants).remove(org.mockito.ArgumentMatchers.<Wrapper<RoleField>>any());
         var captor = org.mockito.ArgumentCaptor.forClass(RoleField.class);
@@ -114,7 +112,7 @@ class FieldPermissionHandlerTest {
         Role foreign = role(20L, "target");
         foreign.setTenantId(2L);
         when(roles.getById(20L)).thenReturn(foreign);
-        assertThrows(CommonException.class, () -> handler.save(request(FieldViewMode.FULL, true)));
+        assertThrows(CommonException.class, () -> handler.save(request(FieldViewMode.FULL)));
         verify(roles, never()).update(org.mockito.ArgumentMatchers.<Wrapper<Role>>any());
         verify(grants, never()).save(any(RoleField.class));
     }
@@ -122,36 +120,39 @@ class FieldPermissionHandlerTest {
     @Test
     void cannotGrantFullVisibilityOrEditWhenOnlyMasked() {
         when(grants.list(org.mockito.ArgumentMatchers.<Wrapper<RoleField>>any()))
-                .thenReturn(List.of(grant(FieldViewMode.MASKED, false)));
-        assertThrows(CommonException.class, () -> handler.save(request(FieldViewMode.FULL, true)));
+                .thenReturn(List.of(grant(FieldViewMode.MASKED, FieldMaskRule.Mode.FROM_START)));
+        assertThrows(CommonException.class, () -> handler.save(request(FieldViewMode.FULL)));
         verify(grants, never()).save(any(RoleField.class));
     }
 
     @Test
     void rejectsStaleVersionAndDoesNotChangeAnyGrant() {
         when(roles.update(org.mockito.ArgumentMatchers.<Wrapper<Role>>any())).thenReturn(false);
-        assertThrows(CommonException.class, () -> handler.save(request(FieldViewMode.HIDDEN, false)));
+        assertThrows(CommonException.class, () -> handler.save(request(FieldViewMode.HIDDEN)));
         verify(grants, never()).save(any(RoleField.class));
     }
 
     @Test
-    void builtInAdministratorCanBootstrapWithoutAnyStoredGrant() {
-        when(roles.listByIds(anyCollection())).thenReturn(List.of(role(10L, CommonConst.TENANT_ADMIN_ROLE_CODE)));
-        assertEquals(FieldAccess.FULL, handler.currentAccess().get("system:user:phone"));
-        assertEquals(FieldAccess.FULL, handler.currentAccess().get("system:user:email"));
+    void rolesWithoutRestrictionsDefaultToFullVisibility() {
+        assertTrue(handler.currentAccess().isEmpty());
+        assertEquals(FieldViewMode.FULL, handler.findByRole(20L).fields().getFirst().viewMode());
     }
 
-    private RoleFieldRequest request(FieldViewMode mode, boolean edit) {
-        return new RoleFieldRequest(20L, 1, List.of(new RoleFieldRequest.Grant(200L, mode, edit)));
+    private RoleFieldRequest request(FieldViewMode mode) {
+        var mask = mode == FieldViewMode.MASKED
+                ? new FieldMaskRule(FieldMaskRule.Mode.FROM_START, 4, 7, null) : null;
+        return new RoleFieldRequest(20L, 1, List.of(new RoleFieldRequest.Grant(200L, mode, mask)));
     }
 
-    private RoleField grant(FieldViewMode mode, boolean edit) {
+    private RoleField grant(FieldViewMode mode, FieldMaskRule.Mode maskMode) {
         RoleField grant = new RoleField();
         grant.setFieldId(200L);
         grant.setRoleId(10L);
         grant.setTenantId(1L);
         grant.setViewMode(mode.name());
-        grant.setEditable(edit);
+        grant.setMaskMode(maskMode);
+        grant.setMaskStart(4);
+        grant.setMaskEnd(7);
         return grant;
     }
 

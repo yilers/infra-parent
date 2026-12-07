@@ -1,6 +1,6 @@
-package io.github.yilers.web.field;
+package io.github.yilers.web.permission.field;
 
-import io.github.yilers.api.field.*;
+import io.github.yilers.api.permission.field.*;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,7 +17,7 @@ import java.util.List;
 public class FieldPermissionJacksonConfig {
 
     @Bean
-    public JsonMapperBuilderCustomizer fieldPermissionCustomizer(FieldPermissionService permissions) {
+    public JsonMapperBuilderCustomizer fieldPermissionCustomizer(FieldPermissionService fieldPermissionService) {
         return builder -> {
             var module = new SimpleModule("field-permission");
             module.setSerializerModifier(new ValueSerializerModifier() {
@@ -26,34 +26,33 @@ public class FieldPermissionJacksonConfig {
                         BeanDescription.Supplier bean, List<BeanPropertyWriter> properties) {
                     return properties.stream().map(property -> {
                         var annotation = property.getAnnotation(FieldPermission.class);
-                        return annotation == null ? property : new ProtectedWriter(property, annotation, permissions);
+                        return annotation == null ? property : new ProtectedWriter(property, annotation, fieldPermissionService);
                     }).toList();
                 }
             });
+            module.setDeserializerModifier(new FieldPermissionDeserializer());
             builder.addModule(module);
         };
     }
 
     private static class ProtectedWriter extends BeanPropertyWriter {
-        private final FieldPermission annotation;
         private final String key;
-        private final FieldPermissionService permissions;
+        private final FieldPermissionService fieldPermissionService;
 
-        ProtectedWriter(BeanPropertyWriter original, FieldPermission annotation, FieldPermissionService permissions) {
+        ProtectedWriter(BeanPropertyWriter original, FieldPermission annotation, FieldPermissionService fieldPermissionService) {
             super(original);
-            this.annotation = annotation;
             this.key = FieldDefinition.from(annotation).key();
-            this.permissions = permissions;
+            this.fieldPermissionService = fieldPermissionService;
         }
 
         @Override
         public void serializeAsProperty(Object bean, JsonGenerator generator, SerializationContext context) throws Exception {
-            var access = permissions.access(key);
+            var access = fieldPermissionService.access(key);
             if (access.viewMode() == FieldViewMode.FULL) {
                 super.serializeAsProperty(bean, generator, context);
             } else if (access.viewMode() == FieldViewMode.MASKED) {
                 generator.writeName(getName());
-                String value = annotation.mask().mask(get(bean));
+                String value = FieldMaskRule.mask(get(bean), access.maskRules());
                 if (value == null) {
                     generator.writeNull();
                 } else {
@@ -64,11 +63,11 @@ public class FieldPermissionJacksonConfig {
 
         @Override
         public void serializeAsElement(Object bean, JsonGenerator generator, SerializationContext context) throws Exception {
-            var access = permissions.access(key);
+            var access = fieldPermissionService.access(key);
             if (access.viewMode() == FieldViewMode.FULL) {
                 super.serializeAsElement(bean, generator, context);
             } else if (access.viewMode() == FieldViewMode.MASKED) {
-                String value = annotation.mask().mask(get(bean));
+                String value = FieldMaskRule.mask(get(bean), access.maskRules());
                 if (value == null) {
                     generator.writeNull();
                 } else {

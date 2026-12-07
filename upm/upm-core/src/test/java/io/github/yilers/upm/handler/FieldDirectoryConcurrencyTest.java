@@ -3,8 +3,7 @@ package io.github.yilers.upm.handler;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import io.github.yilers.api.field.FieldDefinition;
-import io.github.yilers.api.field.FieldMaskType;
+import io.github.yilers.api.permission.field.FieldDefinition;
 import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.upm.entity.Field;
 import io.github.yilers.upm.entity.Tenant;
@@ -79,7 +78,7 @@ class FieldDirectoryConcurrencyTest {
                 });
                 var handler = new FieldPermissionHandler(fields, mock(RoleFieldService.class), mock(RoleService.class),
                         mock(UserRoleService.class), tenants, List.of(() -> List.of(
-                        new FieldDefinition("system:user", "用户资料", "phone", "手机号", FieldMaskType.PHONE, true))));
+                        new FieldDefinition("system:user", "用户资料", "phone", "手机号"))));
                 var ready = new CountDownLatch(2);
                 var start = new CountDownLatch(1);
                 try (var workers = Executors.newFixedThreadPool(2)) {

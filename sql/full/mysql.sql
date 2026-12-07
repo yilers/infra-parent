@@ -1149,7 +1149,7 @@ WHERE r.tenant_id=1 AND r.id IN (10,20) AND p.id BETWEEN m.base_id+1 AND m.base_
 DROP TABLE migration_shortlink_ids;
 
 -- 1.2.1 字段权限迁移。执行前备份并停止写入；可重复执行。
--- 旧列权限未启用，清理其配置表；已声明的新字段默认隐藏，内置管理员在本租户具有完整权限。
+-- 旧列权限未启用，清理其配置表；未配置限制的字段默认完整可见。
 CREATE TABLE IF NOT EXISTS upm_field (
     id BIGINT NOT NULL PRIMARY KEY COMMENT '字段目录ID',
     tenant_id BIGINT NOT NULL COMMENT '所属租户ID',
@@ -1157,8 +1157,6 @@ CREATE TABLE IF NOT EXISTS upm_field (
     resource_name VARCHAR(100) NOT NULL COMMENT '业务资源名称',
     field_code VARCHAR(80) NOT NULL COMMENT '业务字段编码',
     field_name VARCHAR(100) NOT NULL COMMENT '字段显示名称',
-    mask_type VARCHAR(20) NOT NULL DEFAULT 'NONE' COMMENT '脱敏方式NONE/PHONE/EMAIL',
-    write_supported BOOLEAN NOT NULL DEFAULT FALSE COMMENT '代码是否支持编辑权限',
     sort_number INT NOT NULL DEFAULT 0 COMMENT '排序',
     version INT NOT NULL DEFAULT 1,
     usable SMALLINT NOT NULL DEFAULT 1,
@@ -1173,14 +1171,17 @@ CREATE TABLE IF NOT EXISTS upm_role_field (
     tenant_id BIGINT NOT NULL COMMENT '所属租户ID',
     role_id BIGINT NOT NULL COMMENT '角色ID',
     field_id BIGINT NOT NULL COMMENT '字段目录ID',
-    view_mode VARCHAR(20) NOT NULL COMMENT '查看级别MASKED/FULL，无记录表示隐藏',
-    editable BOOLEAN NOT NULL DEFAULT FALSE COMMENT '允许修改，须完整可见',
+    view_mode VARCHAR(20) NOT NULL COMMENT '限制方式 MASKED/HIDDEN，无记录表示完整可见',
+    mask_mode VARCHAR(20) COMMENT '遮盖方式 MIDDLE/FROM_START/FROM_END',
+    mask_start INT COMMENT '遮盖起始位',
+    mask_end INT COMMENT '遮盖结束位',
+    mask_count INT COMMENT '中间遮盖位数',
     CONSTRAINT uk_role_field UNIQUE (tenant_id, role_id, field_id)
 );
 SET @field_next=(SELECT COALESCE(MAX(id),0) FROM upm_field);
-INSERT INTO upm_field (id,tenant_id,resource_code,resource_name,field_code,field_name,mask_type,write_supported)
-SELECT (@field_next:=@field_next+1),t.id,'system:user','用户资料',d.code,d.label,d.mask,TRUE
-FROM upm_tenant t CROSS JOIN (SELECT 'phone' AS code, '手机号' AS label, 'PHONE' AS mask UNION ALL SELECT 'email', '邮箱', 'EMAIL') d
+INSERT INTO upm_field (id,tenant_id,resource_code,resource_name,field_code,field_name)
+SELECT (@field_next:=@field_next+1),t.id,'system:user','用户资料',d.code,d.label
+FROM upm_tenant t CROSS JOIN (SELECT 'phone' AS code, '手机号' AS label UNION ALL SELECT 'email', '邮箱') d
 WHERE t.deleted=0
 AND NOT EXISTS (SELECT 1 FROM upm_field f WHERE f.tenant_id=t.id
 AND f.resource_code='system:user' AND f.field_code=d.code AND f.deleted=0) ORDER BY t.id,d.code;

@@ -26,7 +26,7 @@ class ApplicationMigrationTest {
                 // 顺序执行关联表、种子和临时表语句；H2不支持的引擎选项和内联注释不参与此测试。
                 var statements = java.util.regex.Pattern.compile(
                         "(?s)(?:(?:CREATE TABLE(?: IF NOT EXISTS)?|INSERT INTO) `?(?:upm_application|upm_permission|upm_role|upm_role_permission|upm_tenant|upm_field|upm_role_field)`?\\s*\\([^;]+;"
-                                + "|SET @field[a-z_]*=[^;]+;|CREATE TEMPORARY TABLE migration_[a-z_]+ AS\\s+[^;]+;|DROP TABLE migration_[a-z_]+;)")
+                                + "|SET @[a-z_]+=[^;]+;|CREATE TEMPORARY TABLE migration_[a-z_]+ AS\\s+[^;]+;|DROP TABLE migration_[a-z_]+;)")
                         .matcher(sql);
                 while (statements.find()) {
                     String statement = statements.group().replaceAll("(?s)\\) ENGINE=[^;]+;", ");");
@@ -55,7 +55,7 @@ class ApplicationMigrationTest {
                 assertEquals(10, count(connection, "SELECT COUNT(*) FROM upm_role_permission rp JOIN upm_permission p ON p.id=rp.permission_id WHERE p.component='system/application/index' OR p.permission_code LIKE 'system:application:%'"));
                 // 普通索引允许保留删除历史；重新登记生成新ID，原授权不会关联到新字段。
                 int originalFieldId = count(connection, "SELECT id FROM upm_field WHERE tenant_id=1 AND resource_code='system:user' AND field_code='phone' AND deleted=0");
-                RunScript.execute(connection, new StringReader("INSERT INTO upm_role_field (tenant_id,role_id,field_id,view_mode,editable) VALUES (1,10," + originalFieldId + ",'FULL',TRUE);"
+                RunScript.execute(connection, new StringReader("INSERT INTO upm_role_field (tenant_id,role_id,field_id,view_mode) VALUES (1,10," + originalFieldId + ",'HIDDEN');"
                         + "UPDATE upm_field SET deleted=1 WHERE id=" + originalFieldId + ";"));
                 RunScript.execute(connection, new StringReader(migration));
                 RunScript.execute(connection, new StringReader(migration));

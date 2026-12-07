@@ -1,7 +1,7 @@
 package io.github.yilers.upm.response;
 
-import io.github.yilers.api.field.FieldMaskType;
-import io.github.yilers.api.field.FieldViewMode;
+import io.github.yilers.api.permission.field.FieldMaskRule;
+import io.github.yilers.api.permission.field.FieldViewMode;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
@@ -19,11 +19,7 @@ public record RoleFieldResponse(
             @Schema(description = "业务资源名称") String resourceName,
             @Schema(description = "业务字段编码") String fieldCode,
             @Schema(description = "业务字段名称") String fieldName,
-            @Schema(description = "代码声明的脱敏方式") FieldMaskType maskType,
-            @Schema(description = "代码是否支持配置修改权限") boolean writeSupported,
             @Schema(description = "目标角色的查看方式") FieldViewMode viewMode,
-            @Schema(description = "目标角色是否允许修改") boolean editable,
-            @Schema(description = "当前人可授予的最高查看级别") FieldViewMode maxViewMode,
-            @Schema(description = "当前人是否可以管理本项配置") boolean grantable,
-            @Schema(description = "当前人是否能授予修改权限") boolean grantEditable) { }
+            @Schema(description = "部分隐藏的遮盖规则") FieldMaskRule maskRule,
+            @Schema(description = "当前人是否可以管理本项配置") boolean grantable) { }
 }

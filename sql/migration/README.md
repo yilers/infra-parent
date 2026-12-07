@@ -196,7 +196,7 @@ GROUP BY t.id;
 
 ## 字段权限迁移（20261126）
 
-已有库停止写入、备份后执行 `20261126_field_permission_mysql.sql` 或 `20261126_field_permission_postgres.sql`。新库只执行全量脚本。迁移新增 `upm_field`、`upm_role_field`、角色字段权限按钮及管理员按钮关联，登记各租户system:user资源的手机号和邮箱，并删除未启用的旧 `upm_role_column` 表。普通角色的字段策略默认隐藏，升级后需要明确授权。
+已有库停止写入、备份后执行 `20261126_field_permission_mysql.sql` 或 `20261126_field_permission_postgres.sql`。新库只执行全量脚本。迁移新增 `upm_field`、`upm_role_field`、角色字段权限按钮及管理员按钮关联，登记各租户system:user资源的手机号和邮箱，并删除未启用的旧 `upm_role_column` 表。字段默认完整可见，角色只保存部分隐藏或完全隐藏的限制。已执行过旧版字段权限脚本且没有需要保留的配置时，先删除 `upm_role_field` 和 `upm_field`，再执行此脚本。
 
 脚本按现有最大ID分配新记录，可重复执行但不能在执行期间并发写入；已存在表的结构不会被自动修复，MySQL部分失败后需先核验实际结构、目录及菜单。重新登录刷新按钮权限，具体规则、核验查询及业务接入见[字段权限说明](../../doc/upm/FIELD_PERMISSION.md)。
 

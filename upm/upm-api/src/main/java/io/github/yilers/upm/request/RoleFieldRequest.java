@@ -1,6 +1,7 @@
 package io.github.yilers.upm.request;
 
-import io.github.yilers.api.field.FieldViewMode;
+import io.github.yilers.api.permission.field.FieldViewMode;
+import io.github.yilers.api.permission.field.FieldMaskRule;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -15,5 +16,5 @@ public record RoleFieldRequest(
     @Schema(description = "单个字段授权")
     public record Grant(@NotNull @Schema(description = "字段目录ID") Long fieldId,
                         @NotNull @Schema(description = "HIDDEN/MASKED/FULL") FieldViewMode viewMode,
-                        @NotNull @Schema(description = "是否允许修改，须完整可见") Boolean editable) { }
+                        @Valid @Schema(description = "部分隐藏的遮盖规则") FieldMaskRule maskRule) { }
 }

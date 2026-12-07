@@ -1,6 +1,7 @@
 package io.github.yilers.upm.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
+import io.github.yilers.api.permission.field.FieldMaskRule;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.spring.activerecord.Model;
@@ -20,8 +21,14 @@ public class RoleField extends Model<RoleField> {
     private Long roleId;
     @Schema(description = "字段目录ID")
     private Long fieldId;
-    @Schema(description = "查看方式MASKED/FULL；隐藏表示无授权记录")
+    @Schema(description = "限制方式 MASKED/HIDDEN；无记录表示完整可见")
     private String viewMode;
-    @Schema(description = "是否允许修改")
-    private Boolean editable;
+    @Schema(description = "部分隐藏的遮盖方式")
+    private FieldMaskRule.Mode maskMode;
+    @Schema(description = "遮盖起始位")
+    private Integer maskStart;
+    @Schema(description = "遮盖结束位")
+    private Integer maskEnd;
+    @Schema(description = "中间遮盖位数")
+    private Integer maskCount;
 }

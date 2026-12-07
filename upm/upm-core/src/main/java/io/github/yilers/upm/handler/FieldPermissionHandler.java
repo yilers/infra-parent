@@ -1,7 +1,7 @@
 package io.github.yilers.upm.handler;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import io.github.yilers.api.field.*;
+import io.github.yilers.api.permission.field.*;
 import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.upm.entity.*;
 import io.github.yilers.upm.request.RoleFieldRequest;
@@ -28,7 +28,7 @@ public class FieldPermissionHandler implements FieldPermissionProvider {
     private final RoleService roleService;
     private final UserRoleService userRoleService;
     private final TenantService tenantService;
-    private final List<FieldDefinitionProvider> definitions;
+    private final List<FieldDefinitionProvider> fieldDefinitionProviders;
 
     private List<Role> currentRoles() {
         Long userId = RequestContextHolder.getUserId();
@@ -50,8 +50,8 @@ public class FieldPermissionHandler implements FieldPermissionProvider {
 
     private List<FieldDefinition> catalog() {
         Map<String, FieldDefinition> result = new TreeMap<>();
-        for (var source : definitions) {
-            for (var definition : source.definitions()) {
+        for (var fieldDefinitionProvider : fieldDefinitionProviders) {
+            for (var definition : fieldDefinitionProvider.definitions()) {
                 var previous = result.putIfAbsent(definition.key(), definition);
                 if (previous != null && !previous.equals(definition)) {
                     throw invalid();
@@ -63,17 +63,17 @@ public class FieldPermissionHandler implements FieldPermissionProvider {
 
     @Override
     public Map<String, FieldAccess> currentAccess() {
-        var roles = currentRoles();
+        if (RequestContextHolder.getUserId() == null || RequestContextHolder.getTenantId() == null) {
+            return catalog().stream().collect(Collectors.toMap(FieldDefinition::key, field -> FieldAccess.HIDDEN));
+        }
+        return currentAccess(currentRoles());
+    }
+
+    private Map<String, FieldAccess> currentAccess(List<Role> roles) {
         if (roles.isEmpty()) {
             return Map.of();
         }
         Map<String, FieldAccess> result = new HashMap<>();
-        if (isAdmin(roles)) {
-            for (var definition : catalog()) {
-                result.put(definition.key(), new FieldAccess(FieldViewMode.FULL, definition.writeSupported()));
-            }
-            return result;
-        }
         var fields = fieldService.list().stream()
                 .filter(f -> Objects.equals(f.getTenantId(), RequestContextHolder.getTenantId()))
                 .filter(f -> CommonConst.YES.equals(f.getUsable()))
@@ -88,11 +88,25 @@ public class FieldPermissionHandler implements FieldPermissionProvider {
                 continue;
             }
             String key = field.getResourceCode() + ":" + field.getFieldCode();
-            var access = new FieldAccess(FieldViewMode.valueOf(grant.getViewMode()),
-                    Boolean.TRUE.equals(field.getWriteSupported()) && Boolean.TRUE.equals(grant.getEditable()));
-            result.merge(key, access, FieldAccess::union);
+            result.merge(key, access(grant), FieldAccess::restrict);
         }
         return result;
+    }
+
+    /** 损坏的遮盖配置按完全隐藏处理。 */
+    private FieldAccess access(RoleField row) {
+        if (!FieldViewMode.MASKED.name().equals(row.getViewMode())) {
+            return FieldAccess.HIDDEN;
+        }
+        try {
+            return new FieldAccess(FieldViewMode.MASKED, List.of(maskRule(row)));
+        } catch (IllegalArgumentException e) {
+            return FieldAccess.HIDDEN;
+        }
+    }
+
+    private FieldMaskRule maskRule(RoleField row) {
+        return new FieldMaskRule(row.getMaskMode(), row.getMaskStart(), row.getMaskEnd(), row.getMaskCount());
     }
 
     /** 显式同步当前租户代码目录，不接收前端提交的任意字段声明，不依赖应用配置。 */
@@ -126,9 +140,7 @@ public class FieldPermissionHandler implements FieldPermissionProvider {
                 field.setSortNumber(0);
             }
             field.setResourceName(definition.resourceName());
-            field.setFieldName(definition.name());
-            field.setMaskType(definition.mask().name());
-            field.setWriteSupported(definition.writeSupported());
+            field.setFieldName(definition.fieldName());
             if (!fieldService.saveOrUpdate(field)) {
                 throw invalid();
             }
@@ -150,21 +162,23 @@ public class FieldPermissionHandler implements FieldPermissionProvider {
 
     public RoleFieldResponse findByRole(Long roleId) {
         var role = targetRole(roleId);
-        var current = currentAccess();
+        var roles = currentRoles();
+        var current = currentAccess(roles);
+        boolean admin = isAdmin(roles);
         var grants = roleFieldService.list(Wrappers.<RoleField>lambdaQuery().eq(RoleField::getRoleId, roleId)).stream()
                 .collect(Collectors.toMap(RoleField::getFieldId, Function.identity()));
         var rows = new ArrayList<RoleFieldResponse.Row>();
         for (var field : fieldService.list()) {
             if (!CommonConst.YES.equals(field.getUsable())
                     || !Objects.equals(field.getTenantId(), RequestContextHolder.getTenantId())) continue;
-            var limit = current.getOrDefault(field.getResourceCode() + ":" + field.getFieldCode(), FieldAccess.HIDDEN);
+            var limit = current.getOrDefault(field.getResourceCode() + ":" + field.getFieldCode(), FieldAccess.FULL);
             var grant = grants.get(field.getId());
-            var existing = grant == null ? FieldAccess.HIDDEN : new FieldAccess(FieldViewMode.valueOf(grant.getViewMode()), Boolean.TRUE.equals(grant.getEditable()));
-            boolean grantable = limit.viewMode() != FieldViewMode.HIDDEN
-                    && limit.viewMode().union(existing.viewMode()) == limit.viewMode() && (!existing.editable() || limit.editable());
+            var existing = grant == null ? FieldAccess.FULL : access(grant);
+            // 非管理员只能管理自己可以完整查看的字段。
+            boolean grantable = !roles.isEmpty() && (admin || limit.viewMode() == FieldViewMode.FULL);
             rows.add(new RoleFieldResponse.Row(field.getId(), field.getResourceCode(), field.getResourceName(),
-                    field.getFieldCode(), field.getFieldName(), FieldMaskType.valueOf(field.getMaskType()), Boolean.TRUE.equals(field.getWriteSupported()),
-                    existing.viewMode(), existing.editable(), limit.viewMode(), grantable, limit.editable()));
+                    field.getFieldCode(), field.getFieldName(), existing.viewMode(),
+                    existing.maskRules().isEmpty() ? null : existing.maskRules().getFirst(), grantable));
         }
         return new RoleFieldResponse(role.getVersion(), rows);
     }
@@ -181,15 +195,13 @@ public class FieldPermissionHandler implements FieldPermissionProvider {
         for (var requested : request.fields()) {
             var row = rows.get(requested.fieldId());
             if (row == null || !row.grantable() || !visited.add(requested.fieldId())
-                    || row.maxViewMode().union(requested.viewMode()) != row.maxViewMode()
-                    || requested.viewMode() == FieldViewMode.MASKED && row.maskType() == FieldMaskType.NONE
-                    || requested.editable() && (requested.viewMode() != FieldViewMode.FULL || !row.writeSupported() || !row.grantEditable())) {
+                    || (requested.viewMode() == FieldViewMode.MASKED) != (requested.maskRule() != null)) {
                 throw invalid();
             }
             // 角色版本更新已持有角色行锁；仅替换本次可管理的关联，不清除范围外授权。
             roleFieldService.remove(Wrappers.<RoleField>lambdaQuery()
                     .eq(RoleField::getRoleId, request.roleId()).eq(RoleField::getFieldId, requested.fieldId()));
-            if (requested.viewMode() == FieldViewMode.HIDDEN) {
+            if (requested.viewMode() == FieldViewMode.FULL) {
                 continue;
             }
             var grant = new RoleField();
@@ -197,7 +209,12 @@ public class FieldPermissionHandler implements FieldPermissionProvider {
             grant.setRoleId(request.roleId());
             grant.setFieldId(requested.fieldId());
             grant.setViewMode(requested.viewMode().name());
-            grant.setEditable(requested.editable());
+            if (requested.maskRule() != null) {
+                grant.setMaskMode(requested.maskRule().mode());
+                grant.setMaskStart(requested.maskRule().start());
+                grant.setMaskEnd(requested.maskRule().end());
+                grant.setMaskCount(requested.maskRule().count());
+            }
             if (!roleFieldService.save(grant)) {
                 throw invalid();
             }

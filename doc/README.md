@@ -29,6 +29,7 @@
 
 ## 公共能力
 
+- [行与列数据权限接入](DATA_PERMISSION.md)
 - [分布式锁与限流](DISTRIBUTED_CONTROL.md)
 - [后端消息国际化](backend-i18n.md)
 - [数据库脚本执行说明](../sql/README.md)

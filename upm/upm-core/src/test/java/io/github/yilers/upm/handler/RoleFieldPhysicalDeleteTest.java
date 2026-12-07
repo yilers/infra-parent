@@ -25,7 +25,7 @@ class RoleFieldPhysicalDeleteTest {
         configuration.addMapper(RoleFieldMapper.class);
         try (var session = new MybatisSqlSessionFactoryBuilder().build(configuration).openSession()) {
             try (var statement = session.getConnection().createStatement()) {
-                statement.execute("CREATE TABLE upm_role_field (tenant_id BIGINT NOT NULL,role_id BIGINT NOT NULL,field_id BIGINT NOT NULL,view_mode VARCHAR(20) NOT NULL,editable BOOLEAN NOT NULL,UNIQUE(tenant_id,role_id,field_id))");
+                statement.execute("CREATE TABLE upm_role_field (tenant_id BIGINT NOT NULL,role_id BIGINT NOT NULL,field_id BIGINT NOT NULL,view_mode VARCHAR(20) NOT NULL,mask_mode VARCHAR(20),mask_start INT,mask_end INT,mask_count INT,UNIQUE(tenant_id,role_id,field_id))");
             }
             assertFalse(TableInfoHelper.getTableInfo(RoleField.class).isWithLogicDelete());
             var mapper = session.getMapper(RoleFieldMapper.class);
@@ -34,8 +34,7 @@ class RoleFieldPhysicalDeleteTest {
                 grant.setTenantId(1L);
                 grant.setRoleId(10L);
                 grant.setFieldId(20L);
-                grant.setViewMode("FULL");
-                grant.setEditable(true);
+                grant.setViewMode("HIDDEN");
                 assertEquals(1, mapper.insert(grant));
                 assertEquals(1, mapper.delete(Wrappers.<RoleField>lambdaQuery()
                         .eq(RoleField::getTenantId, 1L).eq(RoleField::getRoleId, 10L).eq(RoleField::getFieldId, 20L)));

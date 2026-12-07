@@ -30,7 +30,7 @@ import io.github.yilers.api.base.BaseOperateRequest;
 import io.github.yilers.api.base.BasePageRequest;
 import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.web.i18n.CommonMessage;
-import io.github.yilers.web.field.FieldPermissionService;
+import io.github.yilers.web.permission.field.FieldPermissionService;
 import jakarta.annotation.Resource;
 import io.github.yilers.web.permission.row.RowPermissionService;
 import lombok.RequiredArgsConstructor;
@@ -61,7 +61,7 @@ public class UserHandler {
     private final DeptLeaderService deptLeaderService;
     private final RoleAssignmentHandler roleAssignmentHandler;
     @Resource
-    private FieldPermissionService fieldPermissions;
+    private FieldPermissionService fieldPermissionService;
 
     public UserInfoResponse currentInfo() {
         long userId = StpUtil.getLoginIdAsLong();
@@ -128,7 +128,6 @@ public class UserHandler {
      */
     @Transactional(rollbackFor = Exception.class)
     public Long addUser(UserRequest request) {
-        checkContactFields(request, null);
         String account = request.getAccount();
         User user = userService.findByAccount(account);
         if (ObjUtil.isNotEmpty(user)) {
@@ -167,7 +166,6 @@ public class UserHandler {
         if (!Objects.equals(oldUser.getDeptId(), request.getDeptId())) {
             rowPermissionService.checkDepartment(currentUserId, request.getDeptId());
         }
-        checkContactFields(request, oldUser);
         String account = request.getAccount();
         User user = userService.findByAccount(account);
         if (ObjUtil.isNotEmpty(user) && !user.getId().equals(id)) {
@@ -176,10 +174,12 @@ public class UserHandler {
         List<Long> roleIds = roleAssignmentHandler.rolesForUser(id, request.getRoleIdList());
         String originalPhone = oldUser.getPhone();
         String originalEmail = oldUser.getEmail();
+        boolean phoneSubmitted = request.getPhone() != null || FieldPermissionService.wasSubmitted(request, "phone");
+        boolean emailSubmitted = request.getEmail() != null || FieldPermissionService.wasSubmitted(request, "email");
         CglibUtil.copy(request, oldUser);
         // 原有表单仍可提交完整对象，但省略受保护字段必须保留数据库原值。
-        if (!request.isPhoneProvided()) oldUser.setPhone(originalPhone);
-        if (!request.isEmailProvided()) oldUser.setEmail(originalEmail);
+        if (!phoneSubmitted) oldUser.setPhone(originalPhone);
+        if (!emailSubmitted) oldUser.setEmail(originalEmail);
         if (StrUtil.isNotBlank(request.getPassword())) {
             // md5的数据
             String password = request.getPassword();
@@ -188,8 +188,8 @@ public class UserHandler {
             oldUser.setExpand(UserExpandHelper.setInitPwd(oldUser.getExpand(), true));
         }
         // MP默认忽略null更新；显式清空联系方式时使用set，省略字段仍保留原值。
-        boolean clearPhone = request.isPhoneProvided() && request.getPhone() == null;
-        boolean clearEmail = request.isEmailProvided() && request.getEmail() == null;
+        boolean clearPhone = phoneSubmitted && request.getPhone() == null;
+        boolean clearEmail = emailSubmitted && request.getEmail() == null;
         boolean b = clearPhone || clearEmail
                 ? userService.update(oldUser, com.baomidou.mybatisplus.core.toolkit.Wrappers.<User>lambdaUpdate()
                         .eq(User::getId, id).set(clearPhone, User::getPhone, null).set(clearEmail, User::getEmail, null))
@@ -201,17 +201,6 @@ public class UserHandler {
         userRoleService.saveUserRoleRelation(id, roleIds);
         // 清理当前人缓存
         userService.cleanCache(id);
-    }
-
-    private void checkContactFields(UserRequest request, User original) {
-        if (request.isPhoneProvided()) {
-            fieldPermissions.checkUpdate("system:user:phone", "手机号", true,
-                    original == null ? null : original.getPhone(), request.getPhone());
-        }
-        if (request.isEmailProvided()) {
-            fieldPermissions.checkUpdate("system:user:email", "邮箱", true,
-                    original == null ? null : original.getEmail(), request.getEmail());
-        }
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -252,10 +241,10 @@ public class UserHandler {
         // 禁止通过隐藏字段筛选或排序推测原值，前端隐藏搜索项不能替代此校验。
         List<String> sorts = request.getSortFieldList() == null ? List.of() : request.getSortFieldList();
         if (StrUtil.isNotBlank(query.getPhone()) || sorts.contains("phone")) {
-            fieldPermissions.checkQuery("system:user:phone", "手机号");
+            fieldPermissionService.checkQuery("system:user:phone", "手机号");
         }
         if (StrUtil.isNotBlank(query.getEmail()) || sorts.contains("email")) {
-            fieldPermissions.checkQuery("system:user:email", "邮箱");
+            fieldPermissionService.checkQuery("system:user:email", "邮箱");
         }
         // 判断当前人有没有平台角色 没有则不能看到平台用户
         List<String> roleList = StpUtil.getRoleList(StpUtil.getLoginId());

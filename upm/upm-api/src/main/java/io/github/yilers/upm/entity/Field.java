@@ -19,10 +19,6 @@ public class Field extends BaseAllColumnDomain<Field> {
     private String fieldCode;
     @Schema(description = "字段展示名称")
     private String fieldName;
-    @Schema(description = "脱敏方式NONE/PHONE/EMAIL")
-    private String maskType;
-    @Schema(description = "是否允许配置编辑权限")
-    private Boolean writeSupported;
     @Schema(description = "排序")
     private Integer sortNumber;
 }
