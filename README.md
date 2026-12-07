@@ -16,7 +16,7 @@ infra-parent 是一套基于 Spring Boot 4 的多租户基础服务，核心提�
 - 第三方登录：当前支持钉钉配置、账号绑定、解绑及已绑定账号直接登录 UPM。
 - 工作流：流程定义设计、版本与发布，个人待办/已办/我发起的、运行图和审批记录，支持本人任务通过与退回；新增独立的[请假业务示例](doc/flow/flow-leave.md)，支持草稿、首次提交自动完成申请节点、退回修改、原实例重新提交和授权业务详情；支持申请人、部门副主管及上级主管等[动态办理人规则](doc/flow/flow-assignees.md)。
 - 短链：多租户域名、路径配置、自动号段或自定义短码，支持本地调用、系统签名调用和公开跳转。
-- 基础能力：统一响应、异常处理、日志、缓存、分布式锁、限流和 API 文档。[分布式锁与限流用法](doc/DISTRIBUTED_CONTROL.md)包含统一SpEL规则、身份上下文和旧写法迁移说明。
+- 基础能力：统一响应、异常处理、日志、缓存、分布式锁、限流和 API 文档。[分布式锁与限流用法](doc/common/DISTRIBUTED_CONTROL.md)包含统一SpEL规则、身份上下文和旧写法迁移说明。
 
 ## 权限模型
 
@@ -298,39 +298,7 @@ https://upm.example.com/third-auth-callback.html
 - 自定义部门
 - 仅本人
 
-用户数据权限可以针对具体业务接口覆盖角色默认范围。业务接口使用 `@DataPermissionResource` 标记可配置接口，并以 Spring 实际匹配的路由模板保存资源路径，因此 `/user/{id}` 不会退化成具体 ID 的动态地址。Mapper 使用 `@DataPermission` 声明主表、部门字段和创建人字段。
-
-示例：
-
-```java
-@InterceptorIgnore(tenantLine = "true", dataPermission = "false")
-@DataPermission(tableName = "upm_log", deptField = "dept_id", userField = "create_id")
-Page<LogInfoResponse> findByPage(@Param("page") Page<?> page,
-                                 @Param("request") BasePageRequest<Log> request);
-```
-
-未配置 `columnValue` 时，继续使用默认部门/本人范围：`null` 表示全部、空集合表示无权限、`[-1]` 表示仅本人，其他ID按部门过滤。SQL有别名时使用当前表别名，例如 `l.dept_id IN (...)` 或 `l.create_id = 当前用户ID`。
-
-特殊业务可通过 `columnName + columnValue` 覆盖默认范围，例如项目管理权限：
-
-```java
-@DataPermission(
-    tableName = "biz_order",
-    columnName = "project_id",
-    columnValue = "@projectScope.getCurrentProjectIds()"
-)
-List<OrderInfo> findOrders();
-```
-
-`@projectScope` 是Spring Bean名称，方法应返回允许访问的ID集合；表达式不额外包SpEL单引号。自定义集合为空时生成 `1 = 0`，返回null、非集合、非法ID或表达式执行失败时拒绝执行，不回退默认范围。查询 `biz_order o` 时自动生成 `o.project_id IN (...)`，`columnName` 填字段名，不手工填写别名。自定义范围不把 `-1` 当作“全部”或“仅本人”，它只是一个普通ID。
-
-表达式可以使用真实方法参数、MyBatis `@Param` 名称及 `#arg0/#p0/#a0` 位置别名，也可使用 `T(...)` 静态调用；例如 `{T(cn.dev33.satoken.stp.StpUtil).getLoginIdAsLong()}` 返回只包含当前用户的集合。方法参数仅在注解经Spring切面建立上下文时可用；SQL Handler直接解析Mapper注解的回退路径没有真实参数，参数表达式无法解析时会拒绝执行。权限ID应从服务端可信授权查询中取得，不能将客户端提交的筛选ID集合直接当作授权范围。
-
-自定义表达式统一返回ID集合，不再把结果当作原始SQL片段。一个受注解保护的方法执行多条SQL时，上下文持续有效；联表按声明的真实表名匹配并使用各自别名。嵌套方法退出后恢复外层范围，最外层方法结束后清理线程上下文。
-
-联表过滤仍受MyBatis Plus解析器支持范围约束：本次回归覆盖普通 `INNER JOIN`、`LEFT JOIN` 和同表多别名；无ON条件的 `CROSS JOIN` 在当前插件中可能漏处理部分关联表，不应直接用于受保护查询，需改用经过验证的关联写法或单独补充权限条件并验证。
-
-字段权限按响应VO声明的业务字段配置，支持隐藏、脱敏、完整显示及独立修改权限；不再通过SQL移除数据库列。详见[字段权限接入说明](doc/upm/FIELD_PERMISSION.md)。
+用户可针对具体业务接口配置数据范围，覆盖角色的默认范围。列表可以使用 Mapper 的 `@DataPermission`，修改时可以校验原记录，手写 SQL 可以传入 `RowScope`。字段权限由 VO 和请求 DTO 上的 `@FieldPermission` 声明，角色可以将字段设为部分隐藏或完全隐藏。具体用法见[行与列数据权限接入](doc/common/DATA_PERMISSION.md)和[UPM 字段配置](doc/upm/FIELD_PERMISSION.md)。
 
 ## 通知服务（Notice）
 
@@ -338,7 +306,9 @@ List<OrderInfo> findOrders();
 
 ## 文档
 
-- [文档总览与模块边界](doc/README.md)
+- [文档总览](doc/README.md)
+- [架构与模块边界](doc/architecture/README.md)
+- [公共能力](doc/common/README.md)
 - [UPM 模块说明](doc/upm/README.md)
 - [SSO 接入设计](doc/upm/SSO.md)
 - [第三方认证设计](doc/upm/THIRD_AUTH.md)

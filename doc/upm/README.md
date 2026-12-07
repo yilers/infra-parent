@@ -17,6 +17,8 @@ UPM 支持两种互斥的接入方式：
 
 数据权限支持全部、本部门及以下、本部门、自定义部门和仅本人。角色提供默认数据范围，用户数据权限配置用于业务上的显式覆盖。
 
+业务接入示例见[行与列数据权限接入](../common/DATA_PERMISSION.md)，角色字段配置见[字段权限](FIELD_PERMISSION.md)。
+
 ## 新租户初始化
 
 新租户以租户 1 为模板复制应用、菜单和租户管理员授权关系，只创建租户管理员。平台管理员只存在于租户 1。应用的 SSO 密钥、回调地址、推送地址和启用状态不会复制，新租户必须自行完成客户端配置。
@@ -47,6 +49,10 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 - `upm-core`：UPM 业务实现、控制器和 SSO Server。
 - `upm-start`：独立部署入口。
 
-具体 SSO 接入约定见 [SSO.md](SSO.md)。
+## 登录与应用接入
 
-第三方登录平台的配置模型和后续接入顺序见 [THIRD_AUTH.md](THIRD_AUTH.md)。
+- [SSO 认证中心](SSO.md)
+- [SSO 客户端 JAR 接入](SSO_CLIENT.md)
+- [SSO 客户端手工实现](SSO_CLIENT_MANUAL.md)
+- [SSO 业务前端接入](SSO_CLIENT_FRONTEND.md)
+- [第三方登录与绑定](THIRD_AUTH.md)

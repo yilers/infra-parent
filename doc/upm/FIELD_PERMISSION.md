@@ -38,7 +38,9 @@ public FieldDefinitionProvider businessFieldDefinitions() {
 
 Spring MVC 使用配置好的 Jackson 3 读取 JSON 时，会记录实际提交的受保护字段，并统一检查写入权限。字段省略由更新业务保留原值，显式 `null` 仍走普通校验。需要区分这两个场景时，可以调用 `FieldPermissionService.wasSubmitted(dto, "phone")`；用户编辑已为可空联系方式保留显式清空的处理。必填字段因权限而无法填写时，省略后仍按 DTO 既有规则校验。
 
-表单可以继续提交完整的业务表单。前端在提交前移除打码和隐藏的字段，服务端独立校验。列表如果允许按敏感字段筛选、排序，使用 `FieldPermissionService.checkQuery`，只允许完整可见的字段作为查询条件。文件导出、手写 JSON、内部 Service 调用、非 JSON 表单和自定义序列化需要在对应入口显式应用策略。独立部署接入见 [行与列数据权限接入](../DATA_PERMISSION.md)。
+表单可以继续提交完整的业务表单。前端在提交前移除打码和隐藏的字段，服务端独立校验。列表如果允许按敏感字段筛选、排序，使用 `FieldPermissionService.checkQuery`，只允许完整可见的字段作为查询条件。文件导出、手写 JSON、内部 Service 调用、非 JSON 表单和自定义序列化需要在对应入口显式应用策略。独立部署接入见 [行与列数据权限接入](../common/DATA_PERMISSION.md)。
+
+完整的 VO、DTO、独立 Provider 和编辑请求示例见[客服能改客户姓名，手机号只显示部分](../common/DATA_PERMISSION.md#示例客服能改客户姓名手机号只显示部分)。
 
 ## 数据库更新
 

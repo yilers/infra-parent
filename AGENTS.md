@@ -25,7 +25,7 @@
 
 - 空库执行 `sql/full/` 中对应数据库的全量脚本；已有库按 `sql/migration/README.md` 执行尚未应用的增量脚本。两者不要叠加执行。
 - 修改表结构或初始菜单、按钮时，同时更新 MySQL、PostgreSQL 全量脚本，并提供对应的增量脚本；已有库的迁移要考虑重复执行和部分失败后的核验方式。SQL 由人工执行，服务启动不会自动迁移。
-- 业务设计和接入说明按模块放在 `doc/upm/`、`doc/flow/`、`doc/shortlink/`、`doc/notice/`、`doc/file/`，入口见 `doc/README.md`；公共能力说明放在 `doc/` 根目录；面向使用者的安装、功能和版本信息放在 `README.md`、`CHANGELOG.md`。不要在本文件写固定账号、密钥或容易过期的依赖版本。
+- 业务设计和接入说明按模块放在 `doc/upm/`、`doc/flow/`、`doc/shortlink/`、`doc/notice/`、`doc/file/`，入口见 `doc/README.md`；公共能力说明放在 `doc/common/`，模块边界放在 `doc/architecture/`；面向使用者的安装、功能和版本信息放在 `README.md`、`CHANGELOG.md`。不要在本文件写固定账号、密钥或容易过期的依赖版本。
 
 ## 修改与验证
 

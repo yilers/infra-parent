@@ -1,5 +1,8 @@
 # Flow 工作流服务
 
+- [动态办理人](flow-assignees.md)
+- [请假业务示例](flow-leave.md)
+
 ## 命名约定
 
 模块、包、接口路径、权限编码和表前缀统一使用 `flow`：
