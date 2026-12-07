@@ -10,7 +10,7 @@ infra-parent 是一套基于 Spring Boot 4 的多租户基础服务，核心提�
 - 应用管理：一个租户可以维护多个应用，应用下可继续按 Web、App 等终端配置目录、菜单和按钮。
 - RBAC：角色属于租户，可同时获得多个应用的菜单按钮权限，用户通过角色获得权限。
 - 组织管理：用户、部门、职位和角色统一管理。
-- 数据权限：支持全部、本部门及以下、本部门、自定义部门和仅本人，并支持用户针对业务接口覆盖角色默认范围。
+- 数据权限：行权限控制可查询和修改的记录，列权限控制字段的显示及提交。支持按部门或本人限定行范围，也支持按角色对手机号等字段打码或隐藏。 [行与列数据权限接入](doc/common/DATA_PERMISSION.md) · [UPM 字段权限配置](doc/upm/FIELD_PERMISSION.md)
 - 租户权限同步：租户 1 作为平台模板，可将应用和菜单按钮增量同步到其他租户。
 - SSO：基于 Sa-Token SSO 模式三实现统一登录，不要求 UPM 与业务系统共享 Redis。
 - 第三方登录：当前支持钉钉配置、账号绑定、解绑及已绑定账号直接登录 UPM。
@@ -290,15 +290,9 @@ https://upm.example.com/third-auth-callback.html
 
 ## 数据权限
 
-角色默认数据范围支持：
-
-- 全部数据
-- 本部门及以下
-- 本部门
-- 自定义部门
-- 仅本人
-
-用户可针对具体业务接口配置数据范围，覆盖角色的默认范围。列表可以使用 Mapper 的 `@DataPermission`，修改时可以校验原记录，手写 SQL 可以传入 `RowScope`。字段权限由 VO 和请求 DTO 上的 `@FieldPermission` 声明，角色可以将字段设为部分隐藏或完全隐藏。具体用法见[行与列数据权限接入](doc/common/DATA_PERMISSION.md)和[UPM 字段配置](doc/upm/FIELD_PERMISSION.md)。
+- **行权限**支持全部、本部门及以下、本部门、自定义部门和仅本人。多个角色的可访问范围取并集，用户在特定接口上的配置优先于角色范围。列表可用 `@DataPermission` 过滤；修改时校验原记录的归属，变更部门时也校验目标部门；手写 SQL 可传入 `RowScope`。 [行权限规则与更新示例](doc/common/DATA_PERMISSION.md#行权限怎么算)
+- **列权限**由响应 VO 和请求 DTO 共用 `@FieldPermission` 声明。字段默认完整可见，多个角色的限制取更严格的结果。打码字段和隐藏字段都不能回写，修改时省略可选字段会保留原值。 [列权限接入示例](doc/common/DATA_PERMISSION.md#列权限) · [UPM 角色字段配置](doc/upm/FIELD_PERMISSION.md)
+- **独立服务**可依赖 `common-web`，通过 `RowPermissionProvider` 和 `FieldPermissionProvider` 接入自己的权限策略。 [独立服务接入](doc/common/DATA_PERMISSION.md#独立服务接入)
 
 ## 通知服务（Notice）
 
@@ -309,6 +303,7 @@ https://upm.example.com/third-auth-callback.html
 - [文档总览](doc/README.md)
 - [架构与模块边界](doc/architecture/README.md)
 - [公共能力](doc/common/README.md)
+- [行与列数据权限](doc/common/DATA_PERMISSION.md)
 - [UPM 模块说明](doc/upm/README.md)
 - [SSO 接入设计](doc/upm/SSO.md)
 - [第三方认证设计](doc/upm/THIRD_AUTH.md)
