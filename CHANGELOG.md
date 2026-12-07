@@ -201,9 +201,12 @@
 ### 依赖与构建
 
 1. 项目源码版本由 `1.2.0` 升级至 `1.2.1`，README 中的依赖示例继续使用最近正式发布版 `1.2.0`。
-2. Knife4j Next 由 `5.8.3` 升级至 `5.9.1`，Swagger 注解由 `2.2.55` 升级至 `2.2.56`。
+2. Knife4j Next 由 `5.8.3` 升级至 `5.9.2`，Swagger 注解由 `2.2.55` 升级至 `2.2.56`。
 3. Spring AI 由 `2.0.2` 升级至 `2.1.0`，Spring AI Agent Utils 由 `0.13.0` 升级至 `0.14.0`。
 4. `infra-start` 新增默认不激活的 `dev-redis-legacy` Maven Profile，加载开发环境配置，仅本机旧 Redis 调试时将启动模块的 Sa-Token 依赖切换为 `1.45.0`；业务模块及默认发布构建保持正式版本。
+5. `infra-start` 开发环境使用的 BootUI 由 `2.5.0` 升级至 `2.6.0`。
+
+MyBatis-Plus 保持 `3.5.18.1`，因为 Warm-Flow `1.8.9` 仍调用 `3.5.19` 移除的 `deleteBatchIds`。
 
 以上依赖升级已完成本地验证。
 
