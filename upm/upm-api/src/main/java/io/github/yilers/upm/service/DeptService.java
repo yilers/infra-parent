@@ -13,7 +13,7 @@ public interface DeptService extends IService<Dept> {
 
     Dept findByDeptCode(String deptCode);
 
-    List<Dept> findByParentId(Long parentId,  Integer usable);
+    List<Dept> findByParentId(Long parentId, Integer usable);
 
     List<Dept> findByIdList(List<Long> idList);
 
