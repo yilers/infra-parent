@@ -68,6 +68,16 @@ public class CommonConst {
     public static final String USER_CACHE_NAME = "user:";
 
     /**
+     * 应用缓存名称
+     */
+    public static final String APP_CACHE_NAME = "app:";
+
+    /**
+     * 租户缓存名称
+     */
+    public static final String TENANT_CACHE_NAME = "tenant:";
+
+    /**
      * 当前用户详细信息缓存名称
      */
     public static final String USER_CURRENT_INFO_CACHE_NAME = "user:currentInfo:";
