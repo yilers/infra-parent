@@ -1,5 +1,6 @@
 package io.github.yilers.upm.handler;
 
+import io.github.yilers.web.permission.row.RowPermissionService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import io.github.yilers.core.constant.CommonConst;
@@ -125,7 +126,7 @@ class RoleAssignmentHandlerTest {
     void forgedPlatformRoleIsRejectedByUserCreationBeforeSavingUser() {
         when(roles.listByIds(anyCollection())).thenReturn(List.of(role(10L, CommonConst.PLATFORM_ADMIN_ROLE_CODE)));
         UserHandler endpoint = new UserHandler(users, relations,
-                mock(RolePermissionService.class), common, mock(AuthHandler.class),
+                mock(RolePermissionService.class), common, mock(RowPermissionService.class), mock(AuthHandler.class),
                 mock(ApplicationAccessHandler.class), mock(LoginRiskHandler.class), mock(DeptLeaderHandler.class),
                 mock(DeptLeaderService.class), handler);
         var request = new UserRequest();
@@ -144,7 +145,7 @@ class RoleAssignmentHandlerTest {
         when(roles.listByIds(anyCollection())).thenReturn(List.of(role(10L, CommonConst.PLATFORM_ADMIN_ROLE_CODE)));
         when(users.getById(100L)).thenReturn(user(100L, 10L));
         UserHandler endpoint = new UserHandler(users, relations,
-                mock(RolePermissionService.class), common, mock(AuthHandler.class),
+                mock(RolePermissionService.class), common, mock(RowPermissionService.class), mock(AuthHandler.class),
                 mock(ApplicationAccessHandler.class), mock(LoginRiskHandler.class), mock(DeptLeaderHandler.class),
                 mock(DeptLeaderService.class), handler);
         UserRequest request = new UserRequest();

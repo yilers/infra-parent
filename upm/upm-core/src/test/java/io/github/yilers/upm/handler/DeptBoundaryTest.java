@@ -1,5 +1,6 @@
 package io.github.yilers.upm.handler;
 
+import io.github.yilers.web.permission.row.RowPermissionService;
 import cn.dev33.satoken.stp.StpUtil;
 import io.github.yilers.upm.entity.Dept;
 import io.github.yilers.upm.request.DeptRequest;
@@ -22,7 +23,8 @@ import static org.mockito.Mockito.*;
 class DeptBoundaryTest {
     private final DeptService departments = mock(DeptService.class);
     private final CommonHandler common = mock(CommonHandler.class);
-    private final DeptHandler handler = new DeptHandler(departments, mock(DeptLeaderService.class), mock(UserService.class), common);
+    private final RowPermissionService rowPermissionService = mock(RowPermissionService.class);
+    private final DeptHandler handler = new DeptHandler(departments, mock(DeptLeaderService.class), mock(UserService.class), common, rowPermissionService);
     private MockedStatic<StpUtil> login;
 
     @BeforeEach
@@ -39,7 +41,7 @@ class DeptBoundaryTest {
         DeptRequest request = request(null, 20L);
         assertThrows(CommonException.class, () -> handler.save(request));
         when(departments.getById(20L)).thenReturn(dept(20L, 0L, 1));
-        doThrow(new CommonException("越权操作")).when(common).checkDataScope(99L, 20L);
+        doThrow(new CommonException("越权操作")).when(rowPermissionService).checkDepartment(99L, 20L);
         assertThrows(CommonException.class, () -> handler.save(request));
         verify(departments, never()).save(any(Dept.class));
     }
@@ -57,7 +59,7 @@ class DeptBoundaryTest {
         when(departments.getById(20L)).thenReturn(dept(20L, 10L, 2));
         assertThrows(CommonException.class, () -> handler.updateById(request(10L, 20L)));
         when(departments.getById(20L)).thenReturn(dept(20L, 0L, 1));
-        doThrow(new CommonException("越权操作")).when(common).checkDataScope(99L, 20L);
+        doThrow(new CommonException("越权操作")).when(rowPermissionService).checkDepartment(99L, 20L);
         assertThrows(CommonException.class, () -> handler.updateById(request(10L, 20L)));
         verify(departments, never()).updateById(any(Dept.class));
     }
@@ -67,7 +69,7 @@ class DeptBoundaryTest {
         when(departments.getById(10L)).thenReturn(dept(10L, 0L, 1));
         when(departments.getById(20L)).thenReturn(dept(20L, 0L, 1));
         when(departments.findByParentId(10L, null)).thenReturn(List.of(dept(30L, 10L, 2)));
-        doThrow(new CommonException("越权操作")).when(common).checkDataScope(99L, 30L);
+        doThrow(new CommonException("越权操作")).when(rowPermissionService).checkDepartment(99L, 30L);
         assertThrows(CommonException.class, () -> handler.updateById(request(10L, 20L)));
         verify(departments, never()).updateById(any(Dept.class));
     }
@@ -92,7 +94,7 @@ class DeptBoundaryTest {
     void bothSortingTargetsMustBeWithinScope() {
         when(departments.findByIdList(List.of(10L, 20L)))
                 .thenReturn(List.of(dept(10L, 0L, 1), dept(20L, 0L, 1)));
-        doThrow(new CommonException("越权操作")).when(common).checkDataScope(99L, 20L);
+        doThrow(new CommonException("越权操作")).when(rowPermissionService).checkDepartment(99L, 20L);
         SortMoveRequest request = new SortMoveRequest();
         request.setFId(10L);
         request.setSId(20L);

@@ -1,5 +1,6 @@
 package io.github.yilers.upm.handler;
 
+import io.github.yilers.web.permission.row.RowPermissionService;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.github.yilers.api.base.BasePageRequest;
@@ -21,7 +22,8 @@ class UserVisibilityAndScopeTest {
     private final UserService users = mock(UserService.class);
     private final UserDataScopeService scopes = mock(UserDataScopeService.class);
     private final CommonHandler common = mock(CommonHandler.class);
-    private final UserDataScopeHandler scopeHandler = new UserDataScopeHandler(users, scopes, common);
+    private final RowPermissionService rowPermissionService = mock(RowPermissionService.class);
+    private final UserDataScopeHandler scopeHandler = new UserDataScopeHandler(users, scopes, rowPermissionService);
 
     @AfterEach
     void clear() { RequestContextHolder.clear(); }
@@ -29,7 +31,7 @@ class UserVisibilityAndScopeTest {
     @Test
     void clientCannotEnablePlatformUserVisibility() {
         UserHandler handler = new UserHandler(users, mock(UserRoleService.class), mock(RolePermissionService.class),
-                common, mock(AuthHandler.class), mock(ApplicationAccessHandler.class), mock(LoginRiskHandler.class),
+                common, rowPermissionService, mock(AuthHandler.class), mock(ApplicationAccessHandler.class), mock(LoginRiskHandler.class),
                 mock(DeptLeaderHandler.class), mock(DeptLeaderService.class), mock(RoleAssignmentHandler.class));
         when(users.findByPage(any(), any())).thenReturn(new Page<>());
         try (var login = mockStatic(StpUtil.class)) {
@@ -56,7 +58,7 @@ class UserVisibilityAndScopeTest {
         target.setTenantId(1L);
         try (var login = mockStatic(StpUtil.class)) {
             login.when(StpUtil::getLoginIdAsLong).thenReturn(99L);
-            doThrow(new CommonException("越权操作")).when(common).checkDataScope(99L, 20L);
+            doThrow(new CommonException("越权操作")).when(rowPermissionService).checkDepartment(99L, 20L);
             assertThrows(CommonException.class, () -> scopeHandler.findByUserId(10L));
             assertThrows(CommonException.class, () -> scopeHandler.bind(request()));
         }

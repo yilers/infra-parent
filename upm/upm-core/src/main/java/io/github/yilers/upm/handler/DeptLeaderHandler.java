@@ -17,6 +17,7 @@ import io.github.yilers.upm.service.UserService;
 import io.github.yilers.web.context.RequestContextHolder;
 import io.github.yilers.upm.i18n.UpmManagementMessage;
 import io.github.yilers.web.exception.CommonException;
+import io.github.yilers.web.permission.row.RowPermissionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +48,7 @@ public class DeptLeaderHandler {
     private final DeptMapper deptMapper;
     private final UserService userService;
     private final CommonHandler commonHandler;
+    private final RowPermissionService rowPermissionService;
 
     public List<DeptLeaderResponse> findCurrentByDeptId(Long deptId) {
         Dept dept = checkDeptScope(deptId);
@@ -179,7 +181,7 @@ public class DeptLeaderHandler {
         if (dept == null) {
             throw new CommonException(UpmManagementMessage.DEPT_NOT_FOUND);
         }
-        commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), deptId);
+        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), deptId);
         return dept;
     }
 

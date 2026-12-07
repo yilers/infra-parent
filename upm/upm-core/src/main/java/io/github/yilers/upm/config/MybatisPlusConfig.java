@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.extension.parser.JsqlParserGlobal;
 import com.baomidou.mybatisplus.extension.parser.cache.JdkSerialCaffeineJsqlParseCache;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.*;
-import io.github.yilers.upm.permission.CustomDataPermissionHandler;
+import io.github.yilers.web.permission.row.RowPermissionSqlHandler;
 import io.github.yilers.upm.permission.CustomTenantHandler;
 import io.github.yilers.web.mybatis.InsertBatchSqlInjector;
 import jakarta.annotation.PostConstruct;
@@ -31,7 +31,8 @@ public class MybatisPlusConfig {
 
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor(
-            ObjectProvider<TenantLineInnerInterceptor> additionalTenantInterceptors) {
+            ObjectProvider<TenantLineInnerInterceptor> additionalTenantInterceptors,
+            RowPermissionSqlHandler rowPermissionSqlHandler) {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
         // 多租户插件
         TenantLineInnerInterceptor tenantInterceptor = new TenantLineInnerInterceptor();
@@ -40,8 +41,7 @@ public class MybatisPlusConfig {
         // 按需追加其他模块的租户处理器，例如 Flow 字符串租户ID。
         additionalTenantInterceptors.orderedStream().forEach(interceptor::addInnerInterceptor);
         // 行数据权限
-        DataPermissionInterceptor dataPermissionInterceptor = new DataPermissionInterceptor(new CustomDataPermissionHandler());
-        interceptor.addInnerInterceptor(dataPermissionInterceptor);
+        interceptor.addInnerInterceptor(new DataPermissionInterceptor(rowPermissionSqlHandler));
         // 分页插件
         PaginationInnerInterceptor paginationInnerInterceptor = new PaginationInnerInterceptor();
         paginationInnerInterceptor.setMaxLimit(500L);

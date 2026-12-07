@@ -1,5 +1,7 @@
 package io.github.yilers.upm.handler;
 
+import io.github.yilers.upm.permission.UpmRowPermissionProvider;
+import io.github.yilers.web.permission.row.RowPermissionService;
 import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.upm.entity.*;
 import io.github.yilers.upm.request.TenantRequest;
@@ -41,8 +43,8 @@ class TenantApplicationCopyTest {
         templateField.setTenantId(1L);
         when(fields.list()).thenReturn(List.of(templateField));
         when(fields.save(any(Field.class))).thenReturn(true);
-        CommonHandler handler = new CommonHandler(users, departments, mock(RoleDeptService.class),
-                mock(UserRoleService.class), mock(UserDataScopeService.class), permissions, tenants,
+        CommonHandler handler = new CommonHandler(users, departments, mock(RowPermissionService.class),
+                mock(UpmRowPermissionProvider.class), mock(UserRoleService.class), permissions, tenants,
                 roles, devices, grants, applications, thirdAuthConfigs, loginPolicyHandler, mock(TenantAccessHandler.class), fields);
         AtomicLong sequence = new AtomicLong(1000);
         when(tenants.save(any())).thenAnswer(invocation -> {

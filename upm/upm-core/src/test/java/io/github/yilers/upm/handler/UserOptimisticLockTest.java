@@ -1,5 +1,6 @@
 package io.github.yilers.upm.handler;
 
+import io.github.yilers.web.permission.row.RowPermissionService;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.v7.crypto.digest.BCrypt;
 import io.github.yilers.upm.entity.User;
@@ -33,9 +34,10 @@ class UserOptimisticLockTest {
     private final UserService userService = mock(UserService.class);
     private final UserRoleService userRoleService = mock(UserRoleService.class);
     private final CommonHandler commonHandler = mock(CommonHandler.class);
+    private final RowPermissionService rowPermissionService = mock(RowPermissionService.class);
     private final AuthHandler authHandler = mock(AuthHandler.class);
     private final UserHandler handler = new UserHandler(userService, userRoleService,
-            mock(RolePermissionService.class), commonHandler, authHandler,
+            mock(RolePermissionService.class), commonHandler, rowPermissionService, authHandler,
             mock(ApplicationAccessHandler.class), mock(LoginRiskHandler.class),
             mock(DeptLeaderHandler.class), mock(DeptLeaderService.class), mock(RoleAssignmentHandler.class));
 
@@ -80,7 +82,7 @@ class UserOptimisticLockTest {
             assertThrows(CommonException.class, () -> handler.updateUser(request));
         }
 
-        verify(commonHandler).checkDataScope(99L, 30L);
+        verify(rowPermissionService).checkDepartment(99L, 30L);
         verify(userRoleService, never()).deleteByUserId(any());
     }
 

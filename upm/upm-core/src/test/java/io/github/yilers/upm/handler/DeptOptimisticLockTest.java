@@ -1,5 +1,6 @@
 package io.github.yilers.upm.handler;
 
+import io.github.yilers.web.permission.row.RowPermissionService;
 import io.github.yilers.upm.entity.Dept;
 import io.github.yilers.upm.request.SortMoveRequest;
 import io.github.yilers.upm.service.DeptService;
@@ -34,7 +35,7 @@ class DeptOptimisticLockTest {
     }
     private final DeptService service = mock(DeptService.class);
     private final DeptHandler handler = new DeptHandler(service, mock(DeptLeaderService.class),
-            mock(UserService.class), mock(CommonHandler.class));
+            mock(UserService.class), mock(CommonHandler.class), mock(RowPermissionService.class));
 
     @Test
     void sortingUsesLoadedVersionsAndReportsConflict() {

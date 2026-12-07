@@ -1,5 +1,6 @@
 package io.github.yilers.upm.handler;
 
+import io.github.yilers.web.permission.row.RowPermissionService;
 import cn.dev33.satoken.stp.StpUtil;
 import io.github.yilers.upm.entity.User;
 import io.github.yilers.upm.request.UserRequest;
@@ -26,9 +27,10 @@ class UserDataScopeUpdateTest {
     private final UserService userService = mock(UserService.class);
     private final UserRoleService userRoleService = mock(UserRoleService.class);
     private final CommonHandler commonHandler = mock(CommonHandler.class);
+    private final RowPermissionService rowPermissionService = mock(RowPermissionService.class);
     private final RoleAssignmentHandler roleAssignmentHandler = mock(RoleAssignmentHandler.class);
     private final UserHandler handler = new UserHandler(userService, userRoleService,
-            mock(RolePermissionService.class), commonHandler, mock(AuthHandler.class),
+            mock(RolePermissionService.class), commonHandler, rowPermissionService, mock(AuthHandler.class),
             mock(ApplicationAccessHandler.class), mock(LoginRiskHandler.class),
             mock(DeptLeaderHandler.class), mock(DeptLeaderService.class), roleAssignmentHandler);
 
@@ -113,14 +115,14 @@ class UserDataScopeUpdateTest {
     @Test
     void rejectsOriginalDepartmentOutsideScopeEvenWhenTargetIsAllowed() {
         User user = existingUser();
-        doThrow(new CommonException("越权操作")).when(commonHandler).checkDataScope(99L, 20L);
+        doThrow(new CommonException("越权操作")).when(rowPermissionService).checkDepartment(99L, 20L);
 
         try (var stp = mockStatic(StpUtil.class)) {
             stp.when(StpUtil::getLoginIdAsLong).thenReturn(99L);
             assertThrows(CommonException.class, () -> handler.updateUser(request(30L)));
         }
 
-        verify(commonHandler, never()).checkDataScope(99L, 30L);
+        verify(rowPermissionService, never()).checkDepartment(99L, 30L);
         verify(userService, never()).updateById(any());
         verifyNoInteractions(userRoleService);
         assertEquals(20L, user.getDeptId());
@@ -129,16 +131,16 @@ class UserDataScopeUpdateTest {
     @Test
     void rejectsTargetDepartmentOutsideScope() {
         User user = existingUser();
-        doThrow(new CommonException("越权操作")).when(commonHandler).checkDataScope(99L, 30L);
+        doThrow(new CommonException("越权操作")).when(rowPermissionService).checkDepartment(99L, 30L);
 
         try (var stp = mockStatic(StpUtil.class)) {
             stp.when(StpUtil::getLoginIdAsLong).thenReturn(99L);
             assertThrows(CommonException.class, () -> handler.updateUser(request(30L)));
         }
 
-        var order = inOrder(commonHandler);
-        order.verify(commonHandler).checkDataScope(99L, 20L);
-        order.verify(commonHandler).checkDataScope(99L, 30L);
+        var order = inOrder(rowPermissionService);
+        order.verify(rowPermissionService).checkDepartment(99L, 20L);
+        order.verify(rowPermissionService).checkDepartment(99L, 30L);
         verify(userService, never()).updateById(any());
         verifyNoInteractions(userRoleService);
         assertEquals(20L, user.getDeptId());
@@ -154,8 +156,8 @@ class UserDataScopeUpdateTest {
             handler.updateUser(request(20L));
         }
 
-        var order = inOrder(commonHandler, userService);
-        order.verify(commonHandler).checkDataScope(99L, 20L);
+        var order = inOrder(rowPermissionService, userService);
+        order.verify(rowPermissionService).checkDepartment(99L, 20L);
         order.verify(userService).updateById(user);
         verifyNoMoreInteractions(commonHandler);
         verify(userService).cleanCache(10L);
@@ -172,9 +174,9 @@ class UserDataScopeUpdateTest {
             handler.updateUser(request(30L));
         }
 
-        var order = inOrder(commonHandler, userService);
-        order.verify(commonHandler).checkDataScope(99L, 20L);
-        order.verify(commonHandler).checkDataScope(99L, 30L);
+        var order = inOrder(rowPermissionService, userService);
+        order.verify(rowPermissionService).checkDepartment(99L, 20L);
+        order.verify(rowPermissionService).checkDepartment(99L, 30L);
         order.verify(userService).updateById(user);
         assertEquals(30L, user.getDeptId());
         verify(userRoleService).saveUserRoleRelation(10L, List.of(1L));

@@ -1,12 +1,9 @@
-package io.github.yilers.upm.permission;
+package io.github.yilers.web.permission.row;
 
-import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.v7.core.collection.CollUtil;
 import cn.hutool.v7.core.text.StrUtil;
-import cn.hutool.v7.extra.spring.SpringUtil;
 import com.baomidou.mybatisplus.extension.plugins.handler.MultiDataPermissionHandler;
-import io.github.yilers.upm.handler.UserHandler;
-import io.github.yilers.upm.i18n.UpmExtraMessage;
+import io.github.yilers.web.context.RequestContextHolder;
 import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.web.i18n.CommonMessage;
 import io.github.yilers.web.permission.DataPermission;
@@ -14,14 +11,15 @@ import io.github.yilers.web.permission.DataPermissionContext;
 import io.github.yilers.web.permission.DataPermissionContextHolder;
 import io.github.yilers.web.permission.DataPermissionSpelResolver;
 import io.github.yilers.web.permission.DataScope;
+import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
-import lombok.extern.slf4j.Slf4j;
 import net.sf.jsqlparser.expression.Alias;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Table;
 import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -31,20 +29,23 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.stream.Collectors;
 
-@Slf4j
-public class CustomDataPermissionHandler implements MultiDataPermissionHandler {
+/** 将已声明的行范围转换为 MyBatis-Plus SQL 条件。 */
+@Component
+@RequiredArgsConstructor
+public class RowPermissionSqlHandler implements MultiDataPermissionHandler {
 
     private static final ConcurrentMap<String, Class<?>> CLASS_CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentMap<String, Method> MAPPED_STATEMENT_ID_METHOD_CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentMap<Method, DataPermission> PERMISSION_CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentMap<Method, DataScope> DATA_SCOPE_CACHE = new ConcurrentHashMap<>();
 
+    private final RowPermissionService rowPermissionService;
+
     @Override
     @SneakyThrows
     public Expression getSqlSegment(Table table, Expression where, String mappedStatementId) {
         List<DataPermissionContext> ctxList = DataPermissionContextHolder.get();
         if (CollUtil.isNotEmpty(ctxList)) {
-            log.debug("Using ThreadLocal DataPermissionContext for {}", table.getName());
             return buildExpressionFromContextList(ctxList, table);
         }
         Method method = getMethodFromMappedStatement(mappedStatementId);
@@ -181,7 +182,7 @@ public class CustomDataPermissionHandler implements MultiDataPermissionHandler {
             return buildSpelPermissionSql(alias, column, spel, method);
         }
 
-        // 没有 SpEL，走默认的 UserHandler findDataScope
+        // 没有 SpEL，使用宿主提供的当前用户范围
         return buildDefaultPermissionSql(alias, deptField, userField);
     }
 
@@ -206,18 +207,15 @@ public class CustomDataPermissionHandler implements MultiDataPermissionHandler {
     private String buildDefaultPermissionSql(String alias, String deptField, String userField) {
         String prefix = buildAliasPrefix(alias);
 
-        long userId = StpUtil.getLoginIdAsLong();
-        UserHandler userHandler = SpringUtil.getBean(UserHandler.class);
-        List<Long> dataScope = userHandler.findDataScopeByUserId(userId);
-        if (dataScope == null) {
-            return "1 = 1";
-        } else if (dataScope.size() == 1 && dataScope.contains(-1L)) {
-            // 仅自己
-            return prefix + userField + " = " + userId;
-        } else if (dataScope.isEmpty()) {
-            throw new CommonException(HttpStatus.UNAUTHORIZED.value(), UpmExtraMessage.NO_PERMISSION);
-        }
-        return prefix + deptField + " in (" + dataScope.stream().map(String::valueOf).collect(Collectors.joining(",")) + ")";
+        Long userId = RequestContextHolder.getUserId();
+        var scope = rowPermissionService.resolve(userId, null);
+        return switch (scope.kind()) {
+            case ALL -> "1 = 1";
+            case SELF -> prefix + userField + " = " + userId;
+            case DEPARTMENTS -> prefix + deptField + " in (" + scope.departmentIds().stream()
+                    .map(String::valueOf).collect(Collectors.joining(",")) + ")";
+            case NONE -> throw new CommonException(HttpStatus.UNAUTHORIZED.value(), CommonMessage.ROW_QUERY_FORBIDDEN);
+        };
     }
 
     private String buildAliasPrefix(String alias) {

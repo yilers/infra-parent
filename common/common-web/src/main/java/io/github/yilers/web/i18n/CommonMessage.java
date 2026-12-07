@@ -11,6 +11,8 @@ public enum CommonMessage implements MessageCode {
     /** 通用服务异常；是否用于未知异常由调用方决定。 */
     SERVICE_UNAVAILABLE("common.service.unavailable", "服务异常，请稍后重试"),
     DATA_PERMISSION_INVALID("common.data-permission.invalid", "数据权限配置无效，请联系管理员"),
+    ROW_ACCESS_FORBIDDEN("common.row.access-forbidden", "越权操作"),
+    ROW_QUERY_FORBIDDEN("common.row.query-forbidden", "没有权限"),
     FIELD_WRITE_FORBIDDEN("common.field.write-forbidden", "没有修改字段“{0}”的权限"),
     FIELD_QUERY_FORBIDDEN("common.field.query-forbidden", "没有使用字段“{0}”查询或排序的权限"),
     FIELD_CONFIG_INVALID("common.field.config-invalid", "字段权限配置无效或超出当前可授权范围"),

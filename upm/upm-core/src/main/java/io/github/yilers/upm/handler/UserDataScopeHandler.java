@@ -10,6 +10,7 @@ import io.github.yilers.upm.service.UserDataScopeService;
 import io.github.yilers.upm.service.UserService;
 import io.github.yilers.web.context.RequestContextHolder;
 import io.github.yilers.web.exception.CommonException;
+import io.github.yilers.web.permission.row.RowPermissionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -22,7 +23,7 @@ import java.util.Objects;
 public class UserDataScopeHandler {
     private final UserService userService;
     private final UserDataScopeService userDataScopeService;
-    private final CommonHandler commonHandler;
+    private final RowPermissionService rowPermissionService;
 
     public List<UserDataScope> findByUserId(Long userId) {
         checkTarget(userId, false);
@@ -40,7 +41,7 @@ public class UserDataScopeHandler {
         if (user == null || tenantId == null || !Objects.equals(tenantId, user.getTenantId())) {
             throw new CommonException(UpmMessage.USER_TENANT_MISMATCH);
         }
-        commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), user.getDeptId());
+        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), user.getDeptId());
         if (writing && !CommonConst.YES.equals(user.getOperable())) {
             throw new CommonException(UpmMessage.USER_NOT_OPERABLE);
         }

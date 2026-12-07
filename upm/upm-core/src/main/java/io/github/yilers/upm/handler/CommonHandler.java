@@ -1,30 +1,28 @@
 package io.github.yilers.upm.handler;
 
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.util.StrUtil;
 import cn.hutool.v7.core.bean.BeanUtil;
-import cn.hutool.v7.core.collection.CollUtil;
 import cn.hutool.v7.crypto.SecureUtil;
 import cn.hutool.v7.crypto.digest.BCrypt;
 import cn.hutool.v7.extra.spring.cglib.CglibUtil;
 import cn.hutool.v7.json.JSONUtil;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import io.github.yilers.api.permission.row.RowScope;
 import io.github.yilers.core.constant.CommonConst;
-import io.github.yilers.core.enums.DataScopeEnum;
 import io.github.yilers.core.enums.UserTypeEnum;
 import io.github.yilers.upm.entity.*;
+import io.github.yilers.upm.permission.UpmRowPermissionProvider;
 import io.github.yilers.upm.request.TenantRequest;
 import io.github.yilers.upm.service.*;
 import io.github.yilers.upm.i18n.UpmManagementMessage;
 import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.web.i18n.CommonMessage;
-import io.github.yilers.web.permission.DataPermissionResourceResolver;
+import io.github.yilers.web.permission.row.RowPermissionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import io.github.yilers.web.context.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -41,9 +39,9 @@ import java.util.stream.Collectors;
 public class CommonHandler {
     private final UserService userService;
     private final DeptService deptService;
-    private final RoleDeptService roleDeptService;
+    private final RowPermissionService rowPermissionService;
+    private final UpmRowPermissionProvider upmRowPermissionProvider;
     private final UserRoleService userRoleService;
-    private final UserDataScopeService userDataScopeService;
     private final PermissionService permissionService;
     private final TenantService tenantService;
     private final RoleService roleService;
@@ -57,122 +55,32 @@ public class CommonHandler {
 
     public List<Dept> currentDept() {
         long userId = StpUtil.getLoginIdAsLong();
-        List<Long> deptIdList = findDataScopeByUserId(userId, null);
-        // 全部则默认为所在部门及下级
-        if (deptIdList == null) {
-            return deptService.list();
-        } else if (deptIdList.size() == 1 && deptIdList.getFirst() == -1L) {
-            User user = userService.findById(userId);
-            Long deptId = user.getDeptId();
-            return Collections.singletonList(deptService.getById(deptId));
-        } else {
-            return deptService.findByIdList(deptIdList);
-        }
-
+        var scope = rowPermissionService.resolve(userId, null);
+        return switch (scope.kind()) {
+            case ALL -> deptService.list();
+            case SELF -> Collections.singletonList(deptService.getById(userService.findById(userId).getDeptId()));
+            case DEPARTMENTS -> deptService.findByIdList(List.copyOf(scope.departmentIds()));
+            case NONE -> List.of();
+        };
     }
 
-    public List<Long> findDataScopeByUserId(Long userId, String requestPath) {
-        // 获取请求路径（安全）
-        if (StrUtil.isBlank(requestPath)) {
-            ServletRequestAttributes attrs =
-                    (ServletRequestAttributes) org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-            if (attrs != null) {
-                requestPath = DataPermissionResourceResolver.resolve(attrs.getRequest());
-            }
-        }
-        List<UserDataScope> userDataScopeList = null;
-        if (StrUtil.isBlank(requestPath)) {
-            log.warn("请求路径为空 不用查单独配置 userId={}", userId);
-        } else {
-            log.info("数据权限处理 当前请求路径为:{}", requestPath);
-            // 查询有没有单独配置数据权限
-            userDataScopeList = userDataScopeService.findByUserId(userId);
-        }
-        if (CollUtil.isNotEmpty(userDataScopeList)) {
-            String finalRequestPath = requestPath;
-            Optional<UserDataScope> matched = userDataScopeList.stream()
-                    .filter(scope -> finalRequestPath.equals(scope.getInterfacePath()))
-                    .findFirst();
-            if (matched.isPresent()) {
-                UserDataScope userDataScope = matched.get();
-                Integer dataScope = userDataScope.getDataScope();
-                User user = userService.findById(userId);
-                Long deptId = user.getDeptId();
-                if (DataScopeEnum.ALL.getValue().equals(dataScope)) {
-                    log.info("用户:{} 单独数据权限 看全部", user.getName());
-                    return null;
-                } else if (DataScopeEnum.SELF_DEPT_AND_CHILD.getValue().equals(dataScope)) {
-                    log.info("用户:{} 单独数据权限 看本部门及以下", user.getName());
-                    Set<Long> deptIdSet = new HashSet<>();
-                    List<Dept> deptList = deptService.findChildById(deptId);
-                    Dept currentDept = deptService.findById(deptId);
-                    deptList.forEach(dept -> deptIdSet.add(dept.getId()));
-                    deptIdSet.add(currentDept.getId());
-                    return new ArrayList<>(deptIdSet);
-                } else if (DataScopeEnum.SELF_DEPT.getValue().equals(dataScope)) {
-                    log.info("用户:{} 单独数据权限 看本部门", user.getName());
-                    return Collections.singletonList(deptId);
-                } else if (DataScopeEnum.CUSTOM.getValue().equals(dataScope)) {
-                    log.info("用户:{} 单独数据权限 看自定义本部门", user.getName());
-                    // 自定义时 拓展字段用逗号分割
-                    String expand = userDataScope.getExpand();
-                    return StrUtil.split(expand, StrUtil.COMMA)
-                            .stream()
-                            .map(Long::valueOf)
-                            .collect(Collectors.toList());
-                } else if (DataScopeEnum.MY_SELF.getValue().equals(dataScope)) {
-                    log.info("用户:{} 单独数据权限 看仅自己", user.getName());
-                    return Collections.singletonList(-1L);
-                }
-            }
-        }
-        List<Role> roleList = userRoleService.findRoleListByUserId(userId);
-        if (CollUtil.isEmpty(roleList)) {
-            return Collections.singletonList(-1L); // 无角色默认无权限
-        }
-        return judgeDataScope(userId, roleList);
+    /** 保留已有 UPM 调用方的数据范围返回格式。 */
+    public List<Long> findDataScopeByUserId(Long userId, String resourceCode) {
+        return legacyDepartmentIds(rowPermissionService.resolve(userId, resourceCode));
     }
 
+    /** SSO 已有客户端仍使用原有数据范围表示。 */
     public List<Long> judgeDataScope(Long userId, List<Role> roleList) {
-        Set<Long> deptIdSet = new HashSet<>();
-        User user = userService.findById(userId);
-        Long deptId = user.getDeptId();
-        boolean hasValidScope = false;
-        for (Role role : roleList) {
-            Integer scope = role.getDataScope();
-            if (DataScopeEnum.ALL.getValue().equals(scope)) {
-                // 只要有全部权限，直接返回 null
-                return null;
-            }
-            if (DataScopeEnum.SELF_DEPT_AND_CHILD.getValue().equals(scope)) {
-                List<Dept> deptList = deptService.findChildById(deptId);
-                Dept currentDept = deptService.findById(deptId);
-                deptList.forEach(dept -> deptIdSet.add(dept.getId()));
-                deptIdSet.add(currentDept.getId());
-                hasValidScope = true;
-            } else if (DataScopeEnum.SELF_DEPT.getValue().equals(scope)) {
-                deptIdSet.add(deptId);
-                hasValidScope = true;
-            } else if (DataScopeEnum.CUSTOM.getValue().equals(scope)) {
-                List<Long> roleDeptIds = new ArrayList<>(roleDeptService.findByRoleIdList(Collections.singletonList(role.getId())));
-                deptIdSet.addAll(roleDeptIds);
-                hasValidScope = true;
-            }
-        }
-        return hasValidScope ? new ArrayList<>(deptIdSet) : Collections.singletonList(-1L);
+        return legacyDepartmentIds(upmRowPermissionProvider.resolveRoles(userId, roleList));
     }
 
-    /**
-     * 校验数据权限
-     * @param currentUserId 当前人id
-     * @param deptId 操作数据的部门id
-     */
-    public void checkDataScope(Long currentUserId, Long deptId) {
-        List<Long> deptIdList = findDataScopeByUserId(currentUserId, null);
-        // null 表示全部权限；空集合表示没有可访问部门，不允许操作。
-        if (deptIdList != null && !deptIdList.contains(deptId)) {
-            throw new CommonException(UpmManagementMessage.DATA_FORBIDDEN);
-        }
+    private List<Long> legacyDepartmentIds(RowScope scope) {
+        return switch (scope.kind()) {
+            case ALL -> null;
+            case SELF -> List.of(-1L);
+            case DEPARTMENTS -> scope.departmentIds().stream().sorted().toList();
+            case NONE -> List.of();
+        };
     }
 
     @Transactional(rollbackFor = Exception.class)

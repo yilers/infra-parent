@@ -1,5 +1,6 @@
 package io.github.yilers.upm.handler;
 
+import io.github.yilers.web.permission.row.RowPermissionService;
 import cn.dev33.satoken.stp.StpUtil;
 import io.github.yilers.upm.entity.Dept;
 import io.github.yilers.upm.entity.DeptLeader;
@@ -34,8 +35,9 @@ class DeptLeaderHandlerTest {
     private final DeptMapper deptMapper = mock(DeptMapper.class);
     private final UserService userService = mock(UserService.class);
     private final CommonHandler commonHandler = mock(CommonHandler.class);
+    private final RowPermissionService rowPermissionService = mock(RowPermissionService.class);
     private final DeptLeaderHandler handler = new DeptLeaderHandler(
-            leaderService, deptService, deptMapper, userService, commonHandler);
+            leaderService, deptService, deptMapper, userService, commonHandler, rowPermissionService);
 
     @AfterEach
     void clearContext() {
@@ -55,7 +57,7 @@ class DeptLeaderHandlerTest {
         }
 
         verify(leaderService, never()).save(any());
-        verify(commonHandler).checkDataScope(10L, 20L);
+        verify(rowPermissionService).checkDepartment(10L, 20L);
     }
 
     @Test

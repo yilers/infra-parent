@@ -32,6 +32,7 @@ import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.web.i18n.CommonMessage;
 import io.github.yilers.web.field.FieldPermissionService;
 import jakarta.annotation.Resource;
+import io.github.yilers.web.permission.row.RowPermissionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -52,6 +53,7 @@ public class UserHandler {
     private final UserRoleService userRoleService;
     private final RolePermissionService rolePermissionService;
     private final CommonHandler commonHandler;
+    private final RowPermissionService rowPermissionService;
     private final AuthHandler authHandler;
     private final ApplicationAccessHandler applicationAccessHandler;
     private final LoginRiskHandler loginRiskHandler;
@@ -132,7 +134,7 @@ public class UserHandler {
         if (ObjUtil.isNotEmpty(user)) {
             throw new CommonException(UpmMessage.USER_ACCOUNT_EXISTS);
         }
-        commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), request.getDeptId());
+        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), request.getDeptId());
         List<Long> roleIds = roleAssignmentHandler.rolesForUser(null, request.getRoleIdList());
         User addUser = CglibUtil.copy(request, User.class);
         addUser.setUserType(UserTypeEnum.ADMIN.getCode());
@@ -161,9 +163,9 @@ public class UserHandler {
         }
         long currentUserId = StpUtil.getLoginIdAsLong();
         // 先校验原部门，防止通过修改部门操作数据范围外的用户。
-        commonHandler.checkDataScope(currentUserId, oldUser.getDeptId());
+        rowPermissionService.checkDepartment(currentUserId, oldUser.getDeptId());
         if (!Objects.equals(oldUser.getDeptId(), request.getDeptId())) {
-            commonHandler.checkDataScope(currentUserId, request.getDeptId());
+            rowPermissionService.checkDepartment(currentUserId, request.getDeptId());
         }
         checkContactFields(request, oldUser);
         String account = request.getAccount();
@@ -221,7 +223,7 @@ public class UserHandler {
         if (CommonConst.NO.equals(user.getOperable())) {
             throw new CommonException(UpmMessage.USER_NOT_OPERABLE);
         }
-        commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), user.getDeptId());
+        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), user.getDeptId());
         if (id.equals(StpUtil.getLoginIdAsLong())) {
             throw new CommonException(UpmMessage.USER_CANNOT_OPERATE_SELF);
         }
@@ -288,7 +290,7 @@ public class UserHandler {
         if (CommonConst.NO.equals(user.getOperable())) {
             throw new CommonException(UpmMessage.USER_NOT_OPERABLE);
         }
-        commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), user.getDeptId());
+        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), user.getDeptId());
         // 判断是不是自己 自己不能删除自己
         if (userId.equals(StpUtil.getLoginIdAsLong())) {
             throw new CommonException(UpmMessage.USER_CANNOT_DELETE_SELF);
@@ -308,7 +310,7 @@ public class UserHandler {
         if (user == null) {
             throw new CommonException(UpmMessage.USER_NOT_FOUND);
         }
-        commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), user.getDeptId());
+        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), user.getDeptId());
         loginRiskHandler.clear(user);
     }
 

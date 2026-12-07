@@ -1,5 +1,6 @@
 package io.github.yilers.upm.handler;
 
+import io.github.yilers.web.permission.row.RowPermissionService;
 import cn.dev33.satoken.stp.StpUtil;
 import io.github.yilers.upm.entity.User;
 import io.github.yilers.upm.service.RolePermissionService;
@@ -20,9 +21,10 @@ class UserLoginUnlockTest {
 
     private final UserService userService = mock(UserService.class);
     private final CommonHandler commonHandler = mock(CommonHandler.class);
+    private final RowPermissionService rowPermissionService = mock(RowPermissionService.class);
     private final LoginRiskHandler loginRiskHandler = mock(LoginRiskHandler.class);
     private final UserHandler handler = new UserHandler(userService, mock(UserRoleService.class),
-            mock(RolePermissionService.class), commonHandler, mock(AuthHandler.class),
+            mock(RolePermissionService.class), commonHandler, rowPermissionService, mock(AuthHandler.class),
             mock(ApplicationAccessHandler.class), loginRiskHandler,
             mock(DeptLeaderHandler.class), mock(DeptLeaderService.class), mock(RoleAssignmentHandler.class));
 
@@ -38,7 +40,7 @@ class UserLoginUnlockTest {
             handler.unlockLogin(10L);
         }
 
-        verify(commonHandler).checkDataScope(99L, 20L);
+        verify(rowPermissionService).checkDepartment(99L, 20L);
         verify(loginRiskHandler).clear(user);
     }
 

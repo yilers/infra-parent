@@ -1,4 +1,4 @@
-package io.github.yilers.upm.permission;
+package io.github.yilers.web.permission.row;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.v7.extra.spring.SpringUtil;
@@ -6,7 +6,9 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.DataPermissionInterceptor;
-import io.github.yilers.upm.handler.UserHandler;
+import io.github.yilers.api.permission.row.RowPermissionProvider;
+import io.github.yilers.api.permission.row.RowScope;
+import io.github.yilers.web.context.RequestContextHolder;
 import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.web.permission.DataPermission;
 import io.github.yilers.web.permission.DataPermissionAspect;
@@ -14,6 +16,7 @@ import io.github.yilers.web.permission.DataPermissionContextHolder;
 import io.github.yilers.web.permission.DataScope;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 import org.apache.ibatis.datasource.unpooled.UnpooledDataSource;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.SqlSession;
@@ -23,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.context.support.StaticApplicationContext;
 
 import java.util.List;
@@ -32,22 +36,24 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /** 通过真实MyBatis插件和H2执行SQL，覆盖默认权限、自定义范围、别名及上下文生命周期。 */
-class CustomDataPermissionHandlerTest {
+class RowPermissionSqlHandlerTest {
 
     private SqlSession session;
     private ScopeMapper mapper;
-    private UserHandler userHandler;
+    private RowPermissionProvider provider;
     private StaticApplicationContext applicationContext;
     private MockedStatic<SpringUtil> spring;
     private MockedStatic<StpUtil> login;
 
     @BeforeEach
     void setUp() throws Exception {
-        userHandler = mock(UserHandler.class);
+        provider = mock(RowPermissionProvider.class);
+        var providers = new StaticListableBeanFactory();
+        providers.addBean("rowPermissionProvider", provider);
+        RequestContextHolder.setUserId(99L);
         applicationContext = new StaticApplicationContext();
         applicationContext.getBeanFactory().registerSingleton("scope", new ScopeBean());
         spring = mockStatic(SpringUtil.class);
-        spring.when(() -> SpringUtil.getBean(UserHandler.class)).thenReturn(userHandler);
         spring.when(SpringUtil::getApplicationContext).thenReturn(applicationContext);
         login = mockStatic(StpUtil.class);
         login.when(StpUtil::getLoginIdAsLong).thenReturn(99L);
@@ -57,7 +63,8 @@ class CustomDataPermissionHandlerTest {
         configuration.setEnvironment(new Environment("test", new JdbcTransactionFactory(), datasource));
         configuration.setLocalCacheScope(org.apache.ibatis.session.LocalCacheScope.STATEMENT);
         var interceptor = new MybatisPlusInterceptor();
-        interceptor.addInnerInterceptor(new DataPermissionInterceptor(new CustomDataPermissionHandler()));
+        var rowPermissionService = new RowPermissionService(providers.getBeanProvider(RowPermissionProvider.class));
+        interceptor.addInnerInterceptor(new DataPermissionInterceptor(new RowPermissionSqlHandler(rowPermissionService)));
         configuration.addInterceptor(interceptor);
         configuration.addMapper(ScopeMapper.class);
         session = new MybatisSqlSessionFactoryBuilder().build(configuration).openSession();
@@ -73,6 +80,7 @@ class CustomDataPermissionHandlerTest {
     @AfterEach
     void tearDown() {
         DataPermissionContextHolder.clear();
+        RequestContextHolder.clear();
         if (session != null) session.close();
         if (login != null) login.close();
         if (spring != null) spring.close();
@@ -81,34 +89,48 @@ class CustomDataPermissionHandlerTest {
 
     @Test
     void preservesDefaultAllDepartmentAndSelfScopesWithAndWithoutAliases() {
-        when(userHandler.findDataScopeByUserId(99L)).thenReturn(null);
+        when(provider.resolve(99L, null)).thenReturn(RowScope.ALL);
         assertEquals(List.of(1L, 2L, 3L), mapper.defaultAliased());
         assertEquals(List.of(1L, 2L, 3L), mapper.defaultUnaliased());
 
         // 清理MyBatis会话查询缓存，确保每次确实执行插件和数据库查询。
         session.clearCache();
-        when(userHandler.findDataScopeByUserId(99L)).thenReturn(List.of(10L));
+        when(provider.resolve(99L, null)).thenReturn(RowScope.departments(List.of(10L)));
         assertEquals(List.of(1L), mapper.defaultAliased());
         assertEquals(List.of(1L), mapper.defaultUnaliased());
         assertEquals(List.of(1L), mapper.defaultJoined());
 
         session.clearCache();
-        when(userHandler.findDataScopeByUserId(99L)).thenReturn(List.of(-1L));
+        when(provider.resolve(99L, null)).thenReturn(RowScope.SELF);
         assertEquals(List.of(1L, 3L), mapper.defaultAliased());
         assertEquals(List.of(1L, 3L), mapper.defaultUnaliased());
     }
 
     @Test
     void defaultEmptyScopeStillRejectsQuery() {
-        when(userHandler.findDataScopeByUserId(99L)).thenReturn(List.of());
+        when(provider.resolve(99L, null)).thenReturn(RowScope.NONE);
         assertThrows(RuntimeException.class, () -> mapper.defaultAliased());
+    }
+
+    @Test
+    void filtersAnnotatedUpdateUsingTheSameDepartmentScope() {
+        when(provider.resolve(99L, null)).thenReturn(RowScope.departments(List.of(10L)));
+        assertEquals(0, mapper.updateProject(2L, 400L));
+        assertEquals(1, mapper.updateProject(1L, 400L));
+    }
+
+    @Test
+    void rejectsAnnotatedQueryWithoutTrustedUser() {
+        RequestContextHolder.clear();
+        assertThrows(RuntimeException.class, () -> mapper.defaultAliased());
+        verifyNoInteractions(provider);
     }
 
     @Test
     void mapperFallbackSupportsBeanAndStaticExpressions() {
         assertEquals(List.of(1L, 2L), mapper.customBean());
         assertEquals(List.of(1L, 3L), mapper.customCurrentUser());
-        verifyNoInteractions(userHandler);
+        verifyNoInteractions(provider);
     }
 
     @Test
@@ -116,12 +138,12 @@ class CustomDataPermissionHandlerTest {
         var operations = proxy(new ScopeOperations(mapper));
         assertEquals(List.of(List.of(2L), List.of(2L)), operations.queryTwice(List.of(200L)));
         assertNull(DataPermissionContextHolder.get());
-        verifyNoInteractions(userHandler);
+        verifyNoInteractions(provider);
     }
 
     @Test
     void defaultScopeAlsoWorksThroughAspectWithAliasedJoin() {
-        when(userHandler.findDataScopeByUserId(99L)).thenReturn(List.of(20L));
+        when(provider.resolve(99L, null)).thenReturn(RowScope.departments(List.of(20L)));
         assertEquals(List.of(2L), proxy(new ScopeOperations(mapper)).defaultJoined());
         assertNull(DataPermissionContextHolder.get());
     }
@@ -129,7 +151,7 @@ class CustomDataPermissionHandlerTest {
     @Test
     void emptyCustomCollectionReturnsNoRowsRatherThanDefaultOrAllRows() {
         assertEquals(List.of(List.of(), List.of()), proxy(new ScopeOperations(mapper)).queryTwice(List.of()));
-        verifyNoInteractions(userHandler);
+        verifyNoInteractions(provider);
     }
 
     @Test
@@ -139,7 +161,7 @@ class CustomDataPermissionHandlerTest {
         assertThrows(CommonException.class, () -> operations.queryTwice(List.of("1) OR 1=1")));
         assertThrows(CommonException.class, operations::invalidType);
         assertNull(DataPermissionContextHolder.get());
-        verifyNoInteractions(userHandler);
+        verifyNoInteractions(provider);
     }
 
     @Test
@@ -176,7 +198,7 @@ class CustomDataPermissionHandlerTest {
 
     @Test
     void aliasedConditionsExecuteInMysqlAndPostgresModes() throws Exception {
-        when(userHandler.findDataScopeByUserId(99L)).thenReturn(List.of(10L));
+        when(provider.resolve(99L, null)).thenReturn(RowScope.departments(List.of(10L)));
         for (String mode : new String[]{"MySQL", "PostgreSQL"}) {
             try (var statement = session.getConnection().createStatement()) {
                 statement.execute("SET MODE " + mode);
@@ -194,6 +216,10 @@ class CustomDataPermissionHandlerTest {
     }
 
     public interface ScopeMapper {
+        @Update("UPDATE scope_order SET project_id = #{projectId} WHERE id = #{id}")
+        @DataPermission(tableName = "scope_order")
+        int updateProject(@Param("id") Long id, @Param("projectId") Long projectId);
+
         @Select("SELECT o.id FROM scope_order o ORDER BY o.id")
         @DataPermission(tableName = "scope_order")
         List<Long> defaultAliased();

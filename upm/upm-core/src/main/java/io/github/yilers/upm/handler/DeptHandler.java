@@ -15,6 +15,7 @@ import io.github.yilers.upm.service.DeptLeaderService;
 import io.github.yilers.upm.service.UserService;
 import io.github.yilers.upm.i18n.UpmManagementMessage;
 import io.github.yilers.web.exception.CommonException;
+import io.github.yilers.web.permission.row.RowPermissionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -37,6 +38,7 @@ public class DeptHandler {
     private final DeptLeaderService deptLeaderService;
     private final UserService userService;
     private final CommonHandler commonHandler;
+    private final RowPermissionService rowPermissionService;
 
     @Transactional(rollbackFor = Exception.class)
     public void save(DeptRequest dto) {
@@ -86,7 +88,7 @@ public class DeptHandler {
                 if (d != null)
                     throw new CommonException(UpmManagementMessage.DEPT_CODE_EXISTS);
             }
-            commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), deptRequest.getId());
+            rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), deptRequest.getId());
             Long parentId = deptRequest.getParentId() == null ? dept.getParentId() : deptRequest.getParentId();
             boolean moving = !Objects.equals(parentId, dept.getParentId());
             Dept parent = checkParent(dept.getId(), parentId, moving);
@@ -129,7 +131,7 @@ public class DeptHandler {
             if (!deptLeaderService.findCurrentByDeptId(id).isEmpty()) {
                 throw new CommonException(UpmManagementMessage.DEPT_HAS_LEADERS);
             }
-            commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), id);
+            rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), id);
         } else {
             throw new CommonException(UpmManagementMessage.DATA_ID_NOT_FOUND);
         }
@@ -153,8 +155,8 @@ public class DeptHandler {
         if (!fDept.getParentId().equals(sDept.getParentId())) {
             throw new CommonException(UpmManagementMessage.DEPT_DIFFERENT_PARENT);
         }
-        commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), fDept.getId());
-        commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), sDept.getId());
+        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), fDept.getId());
+        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), sDept.getId());
         Integer fSortNumber = fDept.getSortNumber();
         fDept.setSortNumber(sDept.getSortNumber());
         sDept.setSortNumber(fSortNumber);
@@ -194,7 +196,7 @@ public class DeptHandler {
             current = ancestor.getParentId();
         }
         if (checkScope) {
-            commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), parentId);
+            rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), parentId);
         }
         return parent;
     }
@@ -215,7 +217,7 @@ public class DeptHandler {
                 if (!visited.add(child.getId())) {
                     throw new CommonException(UpmManagementMessage.DEPT_PARENT_CYCLE);
                 }
-                commonHandler.checkDataScope(StpUtil.getLoginIdAsLong(), child.getId());
+                rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), child.getId());
                 if (CommonConst.NO.equals(child.getOperable())) {
                     throw new CommonException(UpmManagementMessage.DATA_NOT_OPERABLE);
                 }
