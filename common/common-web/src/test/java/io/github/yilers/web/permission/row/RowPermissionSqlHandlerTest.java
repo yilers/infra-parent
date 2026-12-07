@@ -149,6 +149,18 @@ class RowPermissionSqlHandlerTest {
     }
 
     @Test
+    void providerQueryOnSameTableDoesNotInheritOuterScope() {
+        when(provider.resolve(99L, null)).thenAnswer(invocation -> {
+            assertNull(DataPermissionContextHolder.get());
+            return RowScope.departments(List.of(mapper.findDepartment(2L)));
+        });
+
+        assertEquals(List.of(2L), proxy(new ScopeOperations(mapper)).defaultJoined());
+        verify(provider, times(1)).resolve(99L, null);
+        assertNull(DataPermissionContextHolder.get());
+    }
+
+    @Test
     void emptyCustomCollectionReturnsNoRowsRatherThanDefaultOrAllRows() {
         assertEquals(List.of(List.of(), List.of()), proxy(new ScopeOperations(mapper)).queryTwice(List.of()));
         verifyNoInteractions(provider);
@@ -216,6 +228,9 @@ class RowPermissionSqlHandlerTest {
     }
 
     public interface ScopeMapper {
+        @Select("SELECT dept_id FROM scope_order WHERE id = #{id}")
+        Long findDepartment(@Param("id") Long id);
+
         @Update("UPDATE scope_order SET project_id = #{projectId} WHERE id = #{id}")
         @DataPermission(tableName = "scope_order")
         int updateProject(@Param("id") Long id, @Param("projectId") Long projectId);

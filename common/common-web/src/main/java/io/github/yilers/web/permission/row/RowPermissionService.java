@@ -4,6 +4,7 @@ import io.github.yilers.api.permission.row.RowPermissionProvider;
 import io.github.yilers.api.permission.row.RowScope;
 import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.web.i18n.CommonMessage;
+import io.github.yilers.web.permission.DataPermissionContextHolder;
 import io.github.yilers.web.permission.DataPermissionResourceResolver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -29,11 +30,22 @@ public class RowPermissionService {
                 resourceCode = DataPermissionResourceResolver.resolve(attributes.getRequest());
             }
         }
-        var scope = provider.resolve(userId, resourceCode);
-        if (scope == null) {
-            throw new CommonException(CommonMessage.DATA_PERMISSION_INVALID);
+        var previous = DataPermissionContextHolder.get();
+        try {
+            // 查询权限配置和用户归属时，不继承外层业务 SQL 的行权限条件，避免再次进入范围计算。
+            DataPermissionContextHolder.clear();
+            var scope = provider.resolve(userId, resourceCode);
+            if (scope == null) {
+                throw new CommonException(CommonMessage.DATA_PERMISSION_INVALID);
+            }
+            return scope;
+        } finally {
+            if (previous == null) {
+                DataPermissionContextHolder.clear();
+            } else {
+                DataPermissionContextHolder.set(previous);
+            }
         }
-        return scope;
     }
 
     /** 操作部门或变更目标部门时校验；仅本人范围不会授予整个部门的权限。 */

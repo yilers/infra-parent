@@ -7,11 +7,11 @@ import io.github.yilers.core.enums.DataScopeEnum;
 import io.github.yilers.upm.entity.Dept;
 import io.github.yilers.upm.entity.Role;
 import io.github.yilers.upm.entity.UserDataScope;
+import io.github.yilers.upm.mapper.UserMapper;
 import io.github.yilers.upm.service.DeptService;
 import io.github.yilers.upm.service.RoleDeptService;
 import io.github.yilers.upm.service.UserDataScopeService;
 import io.github.yilers.upm.service.UserRoleService;
-import io.github.yilers.upm.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -24,7 +24,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class UpmRowPermissionProvider implements RowPermissionProvider {
 
-    private final UserService userService;
+    private final UserMapper userMapper;
     private final DeptService deptService;
     private final RoleDeptService roleDeptService;
     private final UserRoleService userRoleService;
@@ -52,11 +52,8 @@ public class UpmRowPermissionProvider implements RowPermissionProvider {
         if (DataScopeEnum.ALL.getValue().equals(scope)) {
             return RowScope.ALL;
         }
-        if (DataScopeEnum.SELF_DEPT.getValue().equals(scope)) {
-            return RowScope.departments(List.of(userService.findById(userId).getDeptId()));
-        }
-        if (DataScopeEnum.SELF_DEPT_AND_CHILD.getValue().equals(scope)) {
-            return RowScope.departments(departmentAndChildren(userService.findById(userId).getDeptId()));
+        if (usesOwnDepartment(scope)) {
+            return RowScope.departments(ownDepartments(userId, DataScopeEnum.SELF_DEPT_AND_CHILD.getValue().equals(scope)));
         }
         if (DataScopeEnum.CUSTOM.getValue().equals(scope)) {
             return RowScope.departments(StrUtil.split(entry.getExpand(), StrUtil.COMMA)
@@ -73,30 +70,45 @@ public class UpmRowPermissionProvider implements RowPermissionProvider {
         if (roles == null || roles.isEmpty()) {
             return RowScope.SELF;
         }
-        Long departmentId = userService.findById(userId).getDeptId();
+        if (roles.stream().anyMatch(role -> DataScopeEnum.ALL.getValue().equals(role.getDataScope()))) {
+            return RowScope.ALL;
+        }
+
+        // 同时拥有本部门和本部门及以下的角色时，只计算一次较大的部门范围。
         var departmentIds = new HashSet<Long>();
-        boolean hasDepartmentScope = false;
+        boolean ownDepartment = false;
+        boolean includeChildren = false;
+        boolean customDepartments = false;
         for (Role role : roles) {
             Integer scope = role.getDataScope();
-            if (DataScopeEnum.ALL.getValue().equals(scope)) {
-                return RowScope.ALL;
-            }
-            if (DataScopeEnum.SELF_DEPT_AND_CHILD.getValue().equals(scope)) {
-                departmentIds.addAll(departmentAndChildren(departmentId));
-                hasDepartmentScope = true;
-            } else if (DataScopeEnum.SELF_DEPT.getValue().equals(scope)) {
-                departmentIds.add(departmentId);
-                hasDepartmentScope = true;
+            if (usesOwnDepartment(scope)) {
+                ownDepartment = true;
+                includeChildren |= DataScopeEnum.SELF_DEPT_AND_CHILD.getValue().equals(scope);
             } else if (DataScopeEnum.CUSTOM.getValue().equals(scope)) {
                 departmentIds.addAll(roleDeptService.findByRoleIdList(List.of(role.getId())));
-                hasDepartmentScope = true;
+                customDepartments = true;
             }
         }
+        if (ownDepartment) {
+            departmentIds.addAll(ownDepartments(userId, includeChildren));
+        }
         // 兼容原有列表策略：角色未配置有效范围时仅能查看本人归属的数据。
-        return hasDepartmentScope ? RowScope.departments(departmentIds) : RowScope.SELF;
+        return ownDepartment || customDepartments ? RowScope.departments(departmentIds) : RowScope.SELF;
     }
 
-    private Set<Long> departmentAndChildren(Long departmentId) {
+    private boolean usesOwnDepartment(Integer scope) {
+        return DataScopeEnum.SELF_DEPT.getValue().equals(scope)
+                || DataScopeEnum.SELF_DEPT_AND_CHILD.getValue().equals(scope);
+    }
+
+    private Set<Long> ownDepartments(long userId, boolean includeChildren) {
+        Long departmentId = userMapper.findDepartmentId(userId);
+        if (departmentId == null) {
+            return Set.of();
+        }
+        if (!includeChildren) {
+            return Set.of(departmentId);
+        }
         var ids = new HashSet<Long>();
         for (Dept department : deptService.findChildById(departmentId)) {
             ids.add(department.getId());

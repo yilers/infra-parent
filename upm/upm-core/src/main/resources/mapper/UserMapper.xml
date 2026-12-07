@@ -34,6 +34,12 @@
         </where>
     </select>
 
+    <select id="findDepartmentId" resultType="java.lang.Long">
+        SELECT dept_id
+        FROM upm_user
+        WHERE id = #{userId} AND deleted = 0
+    </select>
+
     <!-- 查询账户信息 -->
     <select id="findByPage" resultType="io.github.yilers.upm.response.UserInfoResponse">
         SELECT

@@ -24,6 +24,9 @@ public interface UserMapper extends CustomMapper<User> {
 
     UserInfoResponse currentInfo(Long userId);
 
+    /** 查询租户内未删除用户的归属部门，用于计算部门数据范围。 */
+    Long findDepartmentId(@Param("userId") Long userId);
+
     @DataPermission(tableName = "upm_user")
     Page<UserInfoResponse> findByPage(@Param("page") Page<?> p,
                           @Param("request") BasePageRequest<UserPageRequest> request);
