@@ -28,6 +28,7 @@ class ApplicationAccessHandlerTest {
         RolePermissionService permissions = mock(RolePermissionService.class);
         ApplicationAccessHandler handler = new ApplicationAccessHandler(applications, users, roles, permissions);
         User user = new User();
+        user.setId(7L);
         user.setTenantId(1L);
         user.setUsable(1);
         when(users.getById(7L)).thenReturn(user);
@@ -51,6 +52,17 @@ class ApplicationAccessHandlerTest {
             stp.when(StpUtil::getLoginDeviceType).thenReturn("web");
             assertEquals(List.of(allowed), handler.currentPermissions(7L));
             assertEquals(20L, RequestContextHolder.getTenantId());
+            stp.verify(StpUtil::getLoginDeviceType, times(1));
+
+            RequestContextHolder.setUserId(7L);
+            RequestContextHolder.setDeviceType("app");
+            assertEquals(List.of(otherDevice), handler.currentPermissions(7L));
+            stp.verify(StpUtil::getLoginDeviceType, times(1));
+
+            RequestContextHolder.setUserId(8L);
+            assertEquals(List.of(allowed), handler.currentPermissions(7L));
+            stp.verify(StpUtil::getLoginDeviceType, times(2));
+
             application.setUsable(0);
             assertThrows(CommonException.class, () -> handler.currentPermissions(7L));
             assertEquals(20L, RequestContextHolder.getTenantId());

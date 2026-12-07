@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 接口鉴权使用服务端配置的应用，不信任客户端提交的appId。
@@ -66,13 +67,17 @@ public class ApplicationAccessHandler {
         User user = currentUser();
         try {
             RequestContextHolder.setTenantId(user.getTenantId());
-            return findPermissions(userId);
+            // 登录终端在请求初始化时已从 Sa-Token 获取，避免过滤每条权限时重复读取会话。
+            String requestDevice = Objects.equals(user.getId(), RequestContextHolder.getUserId())
+                    ? RequestContextHolder.getDeviceType() : null;
+            String device = requestDevice != null ? requestDevice : StpUtil.getLoginDeviceType();
+            return findPermissions(userId, device);
         } finally {
             RequestContextHolder.setTenantId(previousTenantId);
         }
     }
 
-    private List<Permission> findPermissions(Long userId) {
+    private List<Permission> findPermissions(Long userId, String device) {
         Application application = currentApplication();
         List<Long> roleIds = userRoleService.findRoleListByUserId(userId).stream()
                 .filter(role -> CommonConst.YES.equals(role.getUsable()))
@@ -80,7 +85,7 @@ public class ApplicationAccessHandler {
         return rolePermissionService.findPermissionListByRoleIdList(roleIds).stream()
                 .filter(permission -> application.getId().equals(permission.getAppId()))
                 .filter(permission -> CommonConst.YES.equals(permission.getUsable()))
-                .filter(permission -> StpUtil.getLoginDeviceType().equals(permission.getDevice()))
+                .filter(permission -> device != null && device.equals(permission.getDevice()))
                 .toList();
     }
 }
