@@ -61,7 +61,7 @@
         <!-- https://central.sonatype.com/artifact/com.dtflys.forest/forest-spring-boot-starter/versions -->
         <forest.version>1.8.1</forest.version>
         <!-- https://central.sonatype.com/artifact/org.redisson/redisson-spring-boot-starter/versions -->
-        <redisson.version>4.8.0</redisson.version>
+        <redisson.version>4.9.0</redisson.version>
         <!-- https://central.sonatype.com/artifact/cn.dev33/sa-token-spring-boot-starter/versions -->
         <sa-token.version>1.46.0</sa-token.version>
         <!-- https://central.sonatype.com/artifact/org.dromara.dynamictp/dynamic-tp-spring-boot-starter-common/versions -->
@@ -71,7 +71,7 @@
         <!-- https://central.sonatype.com/artifact/org.dromara.warm/warm-flow-mybatis-plus-sb4-starter/versions -->
         <warm-flow.version>1.8.9</warm-flow.version>
         <!-- https://central.sonatype.com/artifact/com.baizhukui/knife4j-openapi3-boot4-spring-boot-starter/versions -->
-        <knife4j-next.version>5.9.2</knife4j-next.version>
+        <knife4j-next.version>5.9.3</knife4j-next.version>
         <!-- common-api 独立使用的 Swagger Jakarta 注解版本。 -->
         <swagger-annotations.version>2.2.56</swagger-annotations.version>
         <!-- https://central.sonatype.com/artifact/com.baomidou/dynamic-datasource-spring-boot-starter/versions -->
@@ -79,9 +79,11 @@
         <!-- https://central.sonatype.com/artifact/tech.powerjob/powerjob-worker-spring-boot-starter/versions -->
         <powerjob.version>5.1.7</powerjob.version>
         <!-- 邮件Markdown模板渲染，版本由根POM统一维护。 -->
-        <commonmark.version>0.32.0</commonmark.version>
+        <commonmark.version>0.33.0</commonmark.version>
         <!-- https://central.sonatype.com/artifact/org.dromara.sms4j/sms4j-spring-boot-starter/versions -->
         <sms4j.version>3.3.6</sms4j.version>
+        <!-- github.com/yilers/x-file-storage -->
+        <x-file-storage-spring.version>3.0.0</x-file-storage-spring.version>
         <!-- https://central.sonatype.com/artifact/com.alicp.jetcache/jetcache-starter-redisson/versions -->
         <jetcache.version>2.8.0.RC</jetcache.version>
         <!-- https://central.sonatype.com/artifact/org.lionsoul/ip2region/versions -->
@@ -91,7 +93,7 @@
         <!-- https://central.sonatype.com/artifact/org.roaringbitmap/RoaringBitmap/versions -->
         <RoaringBitmap.version>1.6.29</RoaringBitmap.version>
         <!-- https://central.sonatype.com/artifact/com.julien-dubois.bootui/bootui-spring-boot-starter/versions -->
-        <bootui.version>2.6.0</bootui.version>
+        <bootui.version>2.7.0</bootui.version>
         <!-- https://central.sonatype.com/artifact/org.springframework.ai/spring-ai-starter-model-openai/versions -->
         <spring-ai.version>2.1.0</spring-ai.version>
         <!-- https://central.sonatype.com/artifact/com.alibaba.cloud.ai/spring-ai-alibaba/versions -->
@@ -113,7 +115,7 @@
         <!-- https://central.sonatype.com/artifact/org.apache.maven.plugins/maven-deploy-plugin/versions -->
         <maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
         <!-- https://central.sonatype.com/artifact/org.codehaus.mojo/flatten-maven-plugin/versions -->
-        <flatten-maven-plugin.version>1.9.0</flatten-maven-plugin.version>
+        <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
     </properties>
 
     <!-- ✅ 统一依赖版本管理 -->

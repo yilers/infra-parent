@@ -19,16 +19,25 @@
             <artifactId>common-auth</artifactId>
             <version>${revision}</version>
         </dependency>
+
         <dependency>
             <groupId>io.github.yilers</groupId>
             <artifactId>common-web</artifactId>
             <version>${revision}</version>
         </dependency>
+
         <dependency>
             <groupId>io.github.yilers</groupId>
             <artifactId>file-api</artifactId>
             <version>${revision}</version>
         </dependency>
+
+        <dependency>
+            <groupId>io.github.yilers</groupId>
+            <artifactId>x-file-storage-spring</artifactId>
+            <version>${x-file-storage-spring.version}</version>
+        </dependency>
+
     </dependencies>
 
 </project>
