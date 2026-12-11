@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 
 # 检查 Maven 依赖、父 POM 属性和插件版本更新
@@ -11,6 +10,7 @@
 # 仅检查版本，不会修改 pom.xml
 
 set -u
+set -o pipefail
 
 PLUGIN_VERSION="2.25.1"
 PLUGIN="org.codehaus.mojo:versions-maven-plugin:${PLUGIN_VERSION}"
@@ -47,6 +47,8 @@ fi
 # 进入项目根目录
 cd "${PROJECT_ROOT}" || exit 1
 
+CHECK_LOG="$(mktemp)" || exit 1
+trap 'rm -f -- "${CHECK_LOG}"' EXIT
 FAILED=0
 
 run_check() {
@@ -59,12 +61,40 @@ run_check() {
     echo " ${title}"
     echo "============================================================"
 
-    if "${MVN_CMD}" -B "${PLUGIN}:${goal}" "$@"; then
+    if "${MVN_CMD}" -B -Dstyle.color=never "${PLUGIN}:${goal}" "$@" 2>&1 | tee -a "${CHECK_LOG}"; then
         echo "RESULT: ${title} 检查完成。"
     else
         echo "RESULT: ${title} 检查失败。" >&2
         FAILED=1
     fi
+}
+
+print_summary() {
+    # 同一属性可能出现在多个模块，按属性名和版本变化去重。
+    awk -v failed="${FAILED}" '
+        {
+            gsub(sprintf("%c", 27) "\\[[0-9;]*m", "")
+        }
+        /^\[INFO\][[:space:]]+\$\{[^}]+\}[[:space:]]+\.+[[:space:]]+[^[:space:]]+[[:space:]]+->[[:space:]]+[^[:space:]]+[[:space:]]*$/ {
+            property = $2
+            sub(/^\$\{/, "", property)
+            sub(/\}$/, "", property)
+            upgrade = property "  " $(NF - 2) " -> " $NF
+            if (!seen[upgrade]++) {
+                upgrades[++count] = upgrade
+            }
+        }
+        END {
+            if (failed) {
+                printf "已发现 %d 项可升级（部分检查失败，结果可能不完整）\n", count
+            } else {
+                printf "共 %d 项可升级\n", count
+            }
+            for (i = 1; i <= count; i++) {
+                printf "  %d. %s\n", i, upgrades[i]
+            }
+        }
+    ' "${CHECK_LOG}"
 }
 
 echo "项目目录：${PROJECT_ROOT}"
@@ -90,13 +120,8 @@ run_check \
 
 echo
 echo "============================================================"
-
-if [[ "${FAILED}" -eq 0 ]]; then
-    echo "所有版本检查已完成。"
-else
-    echo "部分版本检查失败，请查看上方日志。"
-fi
-
+echo " Maven 属性版本升级汇总"
 echo "============================================================"
+print_summary
 
 exit "${FAILED}"
