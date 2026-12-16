@@ -28,6 +28,8 @@ Redis 服务要求 **6.0及以上**：Sa-Token 1.46.0 使用 `SET KEEPTTL` 保�
 openssl rand -base64 32
 ```
 
+启用[双因素认证](../doc/upm/MFA.md)时，另行生成并备份独立的 `UPM_MFA_SECRET_KEY`，在 `.env` 中设置。平台策略 `UPM_MFA_POLICY` 默认 `OPTIONAL`。
+
 数据库和 Redis 密码应使用独立的强随机值。例如 `openssl rand -hex 24` 可生成适合直接填写在 `.env` 里的随机密码。如果使用可选数据库容器，还要设置独立的 `MYSQL_ROOT_PASSWORD`，并确保 `DB_USERNAME` 不是 `root`。
 
 三个主密钥用于保护不同的业务数据，生产环境必须长期保存并备份，**不要在重启或更新时重新生成**；随意更换可能导致已有密文无法解密。`.env` 是明文文件，应限制服务器文件权限，不要提交 Git、发送给他人或将真实配置复制到镜像；有服务器或 Docker 管理权限的人员仍可能读取容器环境变量。示例中的实际配置文件已被 Git 忽略。

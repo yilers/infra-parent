@@ -112,6 +112,9 @@ public class CommonConst {
      */
     public static final String LOGIN_LOCK_CACHE_NAME = "loginRisk:lock:";
 
+    /** 双因素认证的临时凭证、用户锁与失败计数。 */
+    public static final String MFA_CACHE_PREFIX = "upm:mfa:";
+
     /**
      * 部门缓存名称
      */

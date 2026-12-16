@@ -64,7 +64,7 @@ class TenantAccessHandlerTest {
     void foreignLoginPolicyReadWriteAndDeleteAreRejectedBeforeDatabaseAccess() {
         TenantService tenants = mock(TenantService.class);
         TenantLoginPolicyService policies = mock(TenantLoginPolicyService.class);
-        TenantLoginPolicyHandler handler = new TenantLoginPolicyHandler(policies, tenants, access);
+        TenantLoginPolicyHandler handler = new TenantLoginPolicyHandler(policies, tenants, access, mock(MfaPolicyHandler.class));
         RequestContextHolder.setTenantId(2L);
         try (var stp = mockStatic(StpUtil.class)) {
             assertThrows(CommonException.class, () -> handler.find(3L));

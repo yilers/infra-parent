@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.yilers.upm.mapper.UserMfaMapper">
+    <select id="findUnbound" resultType="long">
+        SELECT u.id FROM upm_user u
+        WHERE u.deleted = 0 AND u.id &gt; #{afterId}
+        <if test="userType != null">
+            AND u.user_type = #{userType}
+        </if>
+        AND NOT EXISTS (
+            SELECT 1 FROM upm_user_mfa m WHERE m.tenant_id = u.tenant_id AND m.user_id = u.id
+        )
+        ORDER BY u.id LIMIT #{limit}
+    </select>
+</mapper>

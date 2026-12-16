@@ -21,6 +21,8 @@ services:
       REDIS_DATABASE: ${REDIS_DATABASE:-0}
       UPM_SSO_SECRET_KEY: ${UPM_SSO_SECRET_KEY:?请设置 UPM_SSO_SECRET_KEY}
       UPM_API_SECRET_KEY: ${UPM_API_SECRET_KEY:?请设置 UPM_API_SECRET_KEY}
+      UPM_MFA_SECRET_KEY: ${UPM_MFA_SECRET_KEY:-}
+      UPM_MFA_POLICY: ${UPM_MFA_POLICY:-OPTIONAL}
       SHORTLINK_MASTER_KEY: ${SHORTLINK_MASTER_KEY:?请设置 SHORTLINK_MASTER_KEY}
     volumes:
       - ./config/application-prod.yml:/app/config/application-prod.yml:ro

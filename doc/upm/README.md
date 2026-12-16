@@ -55,4 +55,5 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 - [SSO 客户端 JAR 接入](SSO_CLIENT.md)
 - [SSO 客户端手工实现](SSO_CLIENT_MANUAL.md)
 - [SSO 业务前端接入](SSO_CLIENT_FRONTEND.md)
+- [双因素认证与恢复码](MFA.md)
 - [第三方登录与绑定](THIRD_AUTH.md)

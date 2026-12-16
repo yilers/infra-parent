@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.baomidou.mybatisplus.spring.activerecord.Model;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import io.github.yilers.upm.enums.MfaPolicy;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -16,14 +17,14 @@ import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDateTime;
 
 /**
- * 租户账号密码登录策略。
+ * 租户登录策略。
  *
  * <p>该表不使用逻辑删除：记录存在表示启用限制，物理删除后表示该租户不限制密码失败次数。</p>
  */
 @Data
 @TableName("upm_tenant_login_policy")
 @EqualsAndHashCode(callSuper = true)
-@Schema(description = "租户账号密码登录策略")
+@Schema(description = "租户登录策略")
 public class TenantLoginPolicy extends Model<TenantLoginPolicy> {
 
     @TableId(type = IdType.ASSIGN_ID)
@@ -33,6 +34,15 @@ public class TenantLoginPolicy extends Model<TenantLoginPolicy> {
     @TableField(value = "tenant_id", fill = FieldFill.INSERT)
     @Schema(description = "租户ID")
     private Long tenantId;
+
+    @Schema(description = "双因素认证策略，管理端按用户类型判断")
+    private MfaPolicy mfaPolicy = MfaPolicy.OPTIONAL;
+
+    @Schema(description = "验证码连续错误上限")
+    private Integer mfaMaxFailures = 5;
+
+    @Schema(description = "验证码锁定时长（分钟）")
+    private Integer mfaLockMinutes = 10;
 
     @Schema(description = "统计周期内允许的最大连续失败次数", example = "3")
     private Integer maxFailures;

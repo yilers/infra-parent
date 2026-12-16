@@ -1,5 +1,6 @@
 package io.github.yilers.upm.request;
 
+import io.github.yilers.upm.enums.MfaPolicy;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -7,11 +8,30 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 /**
- * 租户账号密码登录策略保存请求。
+ * 租户登录策略保存请求。
  */
 @Data
-@Schema(description = "租户账号密码登录策略保存请求")
+@Schema(description = "租户登录策略保存请求")
 public class TenantLoginPolicyRequest {
+
+    @NotNull
+    @Schema(description = "双因素认证策略，管理端按用户类型判断")
+    private MfaPolicy mfaPolicy = MfaPolicy.OPTIONAL;
+
+    @NotNull
+    @Min(1)
+    @Max(20)
+    @Schema(description = "验证码连续错误上限")
+    private Integer mfaMaxFailures = 5;
+
+    @NotNull
+    @Min(1)
+    @Max(1440)
+    @Schema(description = "验证码锁定时长（分钟）")
+    private Integer mfaLockMinutes = 10;
+
+    @Schema(description = "保存后立即注销新策略要求绑定但尚未绑定的账号")
+    private boolean immediate;
 
     @NotNull(message = "最大失败次数不能为空")
     @Min(value = 1, message = "最大失败次数不能小于1")

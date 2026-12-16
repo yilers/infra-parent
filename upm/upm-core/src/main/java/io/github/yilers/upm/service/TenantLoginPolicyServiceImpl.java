@@ -7,7 +7,7 @@ import io.github.yilers.upm.mapper.TenantLoginPolicyMapper;
 import org.springframework.stereotype.Service;
 
 /**
- * 租户账号密码登录策略服务实现。
+ * 租户登录策略服务实现。
  */
 @Service
 public class TenantLoginPolicyServiceImpl

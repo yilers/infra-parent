@@ -15,6 +15,14 @@ public enum UpmMessage implements MessageCode {
     LOGIN_ACCOUNT_DISABLED("upm.login.account-disabled", "账号暂不可用"),
     LOGIN_ACCOUNT_LOCKED("upm.login.account-locked", "登录失败次数过多，请{0}分钟后再试"),
 
+    MFA_EXPIRED("upm.mfa.expired", "验证已失效，请重新开始"),
+    MFA_INVALID("upm.mfa.invalid", "验证码无效或已使用，请重试"),
+    MFA_LOCKED("upm.mfa.locked", "验证失败次数过多，请稍后重试"),
+    MFA_KEY("upm.mfa.key", "双因素认证密钥未配置或无效，请联系管理员"),
+    MFA_REQUIRED("upm.mfa.required", "当前策略要求绑定身份验证器，不能解除绑定"),
+    MFA_FORBIDDEN("upm.mfa.forbidden", "无法重置该用户的双因素认证"),
+    MFA_PASSWORD("upm.mfa.password", "请设置不同于初始密码的新密码"),
+    MFA_CHANGED("upm.mfa.changed", "认证状态已更改，请刷新后重试"),
     // 用户管理
     USER_NOT_FOUND("upm.user.not-found", "用户不存在"),
     USER_ACCOUNT_EXISTS("upm.user.account-exists", "账号已存在"),

@@ -13,6 +13,9 @@ import java.util.List;
 @EqualsAndHashCode(callSuper = true)
 public class UserInfoResponse extends User {
 
+    @Schema(description = "用户是否已绑定身份验证器")
+    private Boolean mfaBound;
+
     private String deptCode;
     private String deptName;
     private String positionCode;

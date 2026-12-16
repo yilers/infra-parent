@@ -110,7 +110,7 @@ public class TenantController {
         return Result.ok(tenantPermissionSyncHandler.sync(id));
     }
 
-    @Operation(summary = "查询租户账号密码登录策略",
+    @Operation(summary = "查询租户登录策略",
             description = "未配置时data为null，表示该租户不限制密码失败次数。")
     @GetMapping("/login-policy/find/{id}")
     @SaCheckPermission("system:tenant:edit")
@@ -118,7 +118,7 @@ public class TenantController {
         return Result.ok(tenantLoginPolicyHandler.find(id));
     }
 
-    @Operation(summary = "保存租户账号密码登录策略",
+    @Operation(summary = "保存租户登录策略",
             description = "策略不存在时新增，已经存在时按version乐观锁修改。")
     @PostMapping("/login-policy/save/{id}")
     @SysLog(module = "租户模块", value = "保存租户登录策略")
@@ -129,7 +129,7 @@ public class TenantController {
         return Result.ok();
     }
 
-    @Operation(summary = "删除租户账号密码登录策略",
+    @Operation(summary = "删除租户登录策略",
             description = "物理删除策略；删除后该租户不限制密码失败次数。")
     @PostMapping("/login-policy/delete/{id}")
     @SysLog(module = "租户模块", value = "删除租户登录策略")

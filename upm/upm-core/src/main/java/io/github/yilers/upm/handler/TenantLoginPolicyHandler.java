@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Objects;
 
 /**
- * 租户账号密码登录策略业务处理。
+ * 租户登录策略业务处理。
  */
 @Component
 @RequiredArgsConstructor
@@ -28,6 +28,7 @@ public class TenantLoginPolicyHandler {
     private final TenantLoginPolicyService tenantLoginPolicyService;
     private final TenantService tenantService;
     private final TenantAccessHandler tenantAccessHandler;
+    private final MfaPolicyHandler mfaPolicyHandler;
 
     public TenantLoginPolicy find(Long tenantId) {
         checkTenant(tenantId);
@@ -41,6 +42,7 @@ public class TenantLoginPolicyHandler {
     public void save(Long tenantId, TenantLoginPolicyRequest request) {
         checkTenant(tenantId);
         TenantLoginPolicy policy = tenantLoginPolicyService.findByTenantId(tenantId);
+        mfaPolicyHandler.onSave(tenantId, request.getMfaPolicy(), request.isImmediate());
         if (policy == null) {
             policy = BeanUtil.copyProperties(request, TenantLoginPolicy.class);
             policy.setTenantId(tenantId);
@@ -53,6 +55,9 @@ public class TenantLoginPolicyHandler {
         if (request.getVersion() == null || !Objects.equals(policy.getVersion(), request.getVersion())) {
             throw new CommonException(UpmManagementMessage.POLICY_CONFLICT);
         }
+        policy.setMfaPolicy(request.getMfaPolicy());
+        policy.setMfaMaxFailures(request.getMfaMaxFailures());
+        policy.setMfaLockMinutes(request.getMfaLockMinutes());
         policy.setMaxFailures(request.getMaxFailures());
         policy.setFailureWindowMinutes(request.getFailureWindowMinutes());
         policy.setLockDurationMinutes(request.getLockDurationMinutes());

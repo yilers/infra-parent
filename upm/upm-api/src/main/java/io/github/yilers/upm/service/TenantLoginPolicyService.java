@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.spring.service.IService;
 import io.github.yilers.upm.entity.TenantLoginPolicy;
 
 /**
- * 租户账号密码登录策略服务。
+ * 租户登录策略服务。
  */
 public interface TenantLoginPolicyService extends IService<TenantLoginPolicy> {
 

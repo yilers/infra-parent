@@ -205,3 +205,16 @@ GROUP BY t.id;
 ## Notice站内消息与邮件（20261127）
 
 执行 `20261127_notice.mysql.sql` 或 `20261127_notice.postgres.sql`，新增7张表、infra应用通知中心菜单和管理员授权。已执行过旧版 Notice 脚本的开发库可重跑同一文件补齐 `notice_mail_config_grant` 和 `notice:mail-config:grant`。执行前备份、停止写入，部分失败须核验结构后补齐。新库只执行全量脚本。执行后重新登录刷新菜单，再配置 `notice.task.enabled=true`。邮件需额外配置 SMTP 和 `notice.secret-key`。核验步骤见 [Notice接入说明](../../doc/notice/README.md)。
+
+## 双因素认证（20261216）
+
+已有库停服备份后执行 [MySQL](20261216_user_mfa.mysql.sql) 或 [PostgreSQL](20261216_user_mfa.postgres.sql)。新库只执行全量脚本。依赖已存在的租户登录策略表和管理端解除登录锁定按钮。可重复执行补齐缺失列、表和按钮，已存在的错误字段类型需人工核验。其他已有租户同步应用菜单后授权，详见[双因素认证](../../doc/upm/MFA.md)。
+
+```sql
+SELECT mfa_policy, mfa_max_failures, mfa_lock_minutes FROM upm_tenant_login_policy LIMIT 1;
+SELECT tenant_id, user_id, bind_time FROM upm_user_mfa LIMIT 1;
+SELECT id, parent_id FROM upm_permission
+WHERE tenant_id = 1 AND permission_code = 'system:user:mfa:reset' AND deleted = 0;
+```
+
+前两条查询可返回空结果，最后一条应返回用户管理下的一个按钮。若缺失，核对租户 1 的 infra 应用和 `system:user:unlock` 按钮后重跑。

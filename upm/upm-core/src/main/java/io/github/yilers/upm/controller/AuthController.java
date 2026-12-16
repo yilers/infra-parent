@@ -9,6 +9,7 @@ import io.github.yilers.redisson.DistributedRateLimiter;
 import io.github.yilers.upm.handler.AuthHandler;
 import io.github.yilers.upm.handler.ThirdAuthLoginHandler;
 import io.github.yilers.upm.request.LoginRequest;
+import io.github.yilers.upm.request.MfaVerifyRequest;
 import io.github.yilers.upm.request.ThirdAuthLoginAuthorizeRequest;
 import io.github.yilers.upm.request.ThirdAuthLoginRequest;
 import io.github.yilers.upm.response.LoginResponse;
@@ -70,6 +71,14 @@ public class AuthController {
     @SysLog(module = "认证模块", value = "第三方账号登录", hideFieldList = {"authCode", "state"})
     public Result<LoginResponse> thirdLogin(@Validated @RequestBody ThirdAuthLoginRequest request) {
         return Result.ok(thirdAuthLoginHandler.login(request));
+    }
+
+    @SaIgnore
+    @PostMapping("/mfa/verify")
+    @Operation(summary = "使用动态验证码或恢复码完成登录，首次强制绑定时返回恢复码")
+    @SysLog(module = "认证模块", value = "双因素登录验证或首次绑定", recordParams = false)
+    public Result<LoginResponse> verify(@RequestBody MfaVerifyRequest request) {
+        return Result.ok(authHandler.verify(request));
     }
 
     @PostMapping("/logout")
