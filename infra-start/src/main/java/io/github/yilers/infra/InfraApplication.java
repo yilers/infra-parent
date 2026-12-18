@@ -5,6 +5,7 @@ import com.alicp.jetcache.anno.config.EnableMethodCache;
 import io.github.yilers.auth.EnableAuth;
 import io.github.yilers.redisson.EnableRedisson;
 import io.github.yilers.web.exception.EnableGlobalException;
+import io.github.yilers.x.file.storage.spring.EnableFileStorage;
 import org.dromara.dynamictp.spring.annotation.EnableDynamicTp;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -26,6 +27,7 @@ import java.util.TimeZone;
 @EnableRedisson
 @EnableDynamicTp
 @EnableScheduling
+@EnableFileStorage
 @EnableGlobalException
 @EnableResilientMethods
 @EnableTransactionManagement
