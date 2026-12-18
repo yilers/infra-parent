@@ -57,7 +57,7 @@ class DeptLeaderHandlerTest {
         }
 
         verify(leaderService, never()).save(any());
-        verify(rowPermissionService).checkDepartment(10L, 20L);
+        verify(rowPermissionService).checkPermission(10L, 20L);
     }
 
     @Test

@@ -17,28 +17,44 @@ import static org.junit.jupiter.api.Assertions.*;
 class RowPermissionServiceTest {
 
     @Test
+    void distinguishesDepartmentFromOwnedRecord() {
+        var self = service(RowScope.SELF);
+        assertEquals(RowScope.SELF, self.getPermission(10L));
+        assertFalse(self.hasPermission(10L, 20L));
+        assertFalse(self.hasPermission(10L, 20L, null));
+        assertTrue(self.hasPermission(10L, 20L, 10L));
+        assertFalse(self.hasPermission(10L, 20L, 11L));
+
+        var departments = service(RowScope.departments(List.of(20L)));
+        assertTrue(departments.hasPermission(10L, 20L));
+        assertTrue(departments.hasPermission(10L, 20L, 11L));
+        assertFalse(departments.hasPermission(10L, 30L, 10L));
+        assertThrows(CommonException.class, () -> departments.checkPermission(10L, 30L, 10L));
+    }
+
+    @Test
     void checksDepartmentRanges() {
-        assertDoesNotThrow(() -> service(RowScope.ALL).checkDepartment(10L, 20L));
+        assertDoesNotThrow(() -> service(RowScope.ALL).checkPermission(10L, 20L));
         var rowPermissionService = service(RowScope.departments(List.of(20L, 30L)));
-        assertDoesNotThrow(() -> rowPermissionService.checkDepartment(10L, 20L));
-        assertThrows(CommonException.class, () -> rowPermissionService.checkDepartment(10L, 40L));
-        assertThrows(CommonException.class, () -> service(RowScope.NONE).checkDepartment(10L, 20L));
+        assertDoesNotThrow(() -> rowPermissionService.checkPermission(10L, 20L));
+        assertThrows(CommonException.class, () -> rowPermissionService.checkPermission(10L, 40L));
+        assertThrows(CommonException.class, () -> service(RowScope.NONE).checkPermission(10L, 20L));
     }
 
     @Test
     void selfScopeAllowsOnlyOwnedRecords() {
         var rowPermissionService = service(RowScope.SELF);
-        assertDoesNotThrow(() -> rowPermissionService.checkRecord(10L, 20L, 10L));
-        assertThrows(CommonException.class, () -> rowPermissionService.checkRecord(10L, 20L, 11L));
-        assertThrows(CommonException.class, () -> rowPermissionService.checkDepartment(10L, 20L));
+        assertDoesNotThrow(() -> rowPermissionService.checkPermission(10L, 20L, 10L));
+        assertThrows(CommonException.class, () -> rowPermissionService.checkPermission(10L, 20L, 11L));
+        assertThrows(CommonException.class, () -> rowPermissionService.checkPermission(10L, 20L));
     }
 
     @Test
     void failsClosedWithoutProviderOrCurrentUser() {
         var empty = new StaticListableBeanFactory();
         var rowPermissionService = new RowPermissionService(empty.getBeanProvider(RowPermissionProvider.class));
-        assertThrows(CommonException.class, () -> rowPermissionService.checkDepartment(10L, 20L));
-        assertThrows(CommonException.class, () -> service(RowScope.ALL).checkDepartment(null, 20L));
+        assertThrows(CommonException.class, () -> rowPermissionService.checkPermission(10L, 20L));
+        assertThrows(CommonException.class, () -> service(RowScope.ALL).checkPermission(null, 20L));
     }
 
     @Test
@@ -49,8 +65,8 @@ class RowPermissionServiceTest {
         try {
             var rowPermissionService = service((userId, resource) ->
                     "/users/{id}".equals(resource) ? RowScope.departments(List.of(20L)) : RowScope.NONE);
-            assertDoesNotThrow(() -> rowPermissionService.checkDepartment(10L, 20L));
-            assertEquals(RowScope.NONE, rowPermissionService.resolve(10L, "/another-resource"));
+            assertDoesNotThrow(() -> rowPermissionService.checkPermission(10L, 20L));
+            assertEquals(RowScope.NONE, rowPermissionService.getPermission(10L, "/another-resource"));
         } finally {
             RequestContextHolder.resetRequestAttributes();
         }

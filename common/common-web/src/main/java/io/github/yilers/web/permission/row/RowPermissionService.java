@@ -19,8 +19,13 @@ public class RowPermissionService {
 
     private final ObjectProvider<RowPermissionProvider> rowPermissionProvider;
 
-    /** 从 MVC 匹配的路由获取资源编码；非 HTTP 调用使用宿主默认范围。 */
-    public RowScope resolve(Long userId, String resourceCode) {
+    /** 当前请求按匹配的路由取权限，非 HTTP 调用使用宿主默认范围。 */
+    public RowScope getPermission(Long userId) {
+        return getPermission(userId, null);
+    }
+
+    /** 显式指定业务资源，未指定时从当前请求解析。 */
+    public RowScope getPermission(Long userId, String resourceCode) {
         var provider = rowPermissionProvider.getIfAvailable();
         if (userId == null || provider == null) {
             return RowScope.NONE;
@@ -48,25 +53,31 @@ public class RowPermissionService {
         }
     }
 
-    /** 操作部门或变更目标部门时校验；仅本人范围不会授予整个部门的权限。 */
-    public void checkDepartment(Long userId, Long departmentId) {
-        if (!permitsDepartment(resolve(userId, null), departmentId)) {
-            throw new CommonException(CommonMessage.ROW_ACCESS_FORBIDDEN);
-        }
+    /** 判断能否操作整个部门，或将记录转入该部门。仅本人范围不授予部门权限。 */
+    public boolean hasPermission(Long userId, Long departmentId) {
+        return hasPermission(userId, departmentId, null);
     }
 
-    /** 按原记录的部门和归属人校验；调用方传入的数据须来自可信记录。 */
-    public void checkRecord(Long userId, Long departmentId, Long ownerId) {
-        var scope = resolve(userId, null);
-        if (!permitsDepartment(scope, departmentId)
-                && !(scope.kind() == RowScope.Kind.SELF && userId != null && userId.equals(ownerId))) {
-            throw new CommonException(CommonMessage.ROW_ACCESS_FORBIDDEN);
-        }
+    /** 判断原记录是否在权限范围内。部门和归属人须取自可信记录，归属人与查询的 userField 一致。 */
+    public boolean hasPermission(Long userId, Long departmentId, Long ownerId) {
+        var scope = getPermission(userId);
+        return switch (scope.kind()) {
+            case ALL -> true;
+            case DEPARTMENTS -> departmentId != null && scope.departmentIds().contains(departmentId);
+            case SELF -> userId != null && userId.equals(ownerId);
+            case NONE -> false;
+        };
     }
 
-    private boolean permitsDepartment(RowScope scope, Long departmentId) {
-        return scope.kind() == RowScope.Kind.ALL
-                || scope.kind() == RowScope.Kind.DEPARTMENTS && departmentId != null
-                && scope.departmentIds().contains(departmentId);
+    /** 校验部门权限，不允许操作时抛出越权异常。 */
+    public void checkPermission(Long userId, Long departmentId) {
+        checkPermission(userId, departmentId, null);
+    }
+
+    /** 校验原记录权限，规则与 hasPermission 保持一致。 */
+    public void checkPermission(Long userId, Long departmentId, Long ownerId) {
+        if (!hasPermission(userId, departmentId, ownerId)) {
+            throw new CommonException(CommonMessage.ROW_ACCESS_FORBIDDEN);
+        }
     }
 }

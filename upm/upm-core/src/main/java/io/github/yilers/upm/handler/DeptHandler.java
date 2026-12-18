@@ -88,7 +88,7 @@ public class DeptHandler {
                 if (d != null)
                     throw new CommonException(UpmManagementMessage.DEPT_CODE_EXISTS);
             }
-            rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), deptRequest.getId());
+            rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), deptRequest.getId());
             Long parentId = deptRequest.getParentId() == null ? dept.getParentId() : deptRequest.getParentId();
             boolean moving = !Objects.equals(parentId, dept.getParentId());
             Dept parent = checkParent(dept.getId(), parentId, moving);
@@ -131,7 +131,7 @@ public class DeptHandler {
             if (!deptLeaderService.findCurrentByDeptId(id).isEmpty()) {
                 throw new CommonException(UpmManagementMessage.DEPT_HAS_LEADERS);
             }
-            rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), id);
+            rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), id);
         } else {
             throw new CommonException(UpmManagementMessage.DATA_ID_NOT_FOUND);
         }
@@ -155,8 +155,8 @@ public class DeptHandler {
         if (!fDept.getParentId().equals(sDept.getParentId())) {
             throw new CommonException(UpmManagementMessage.DEPT_DIFFERENT_PARENT);
         }
-        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), fDept.getId());
-        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), sDept.getId());
+        rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), fDept.getId());
+        rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), sDept.getId());
         Integer fSortNumber = fDept.getSortNumber();
         fDept.setSortNumber(sDept.getSortNumber());
         sDept.setSortNumber(fSortNumber);
@@ -196,7 +196,7 @@ public class DeptHandler {
             current = ancestor.getParentId();
         }
         if (checkScope) {
-            rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), parentId);
+            rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), parentId);
         }
         return parent;
     }
@@ -217,7 +217,7 @@ public class DeptHandler {
                 if (!visited.add(child.getId())) {
                     throw new CommonException(UpmManagementMessage.DEPT_PARENT_CYCLE);
                 }
-                rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), child.getId());
+                rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), child.getId());
                 if (CommonConst.NO.equals(child.getOperable())) {
                     throw new CommonException(UpmManagementMessage.DATA_NOT_OPERABLE);
                 }

@@ -175,7 +175,7 @@ public class DeptLeaderHandler {
         if (dept == null) {
             throw new CommonException(UpmManagementMessage.DEPT_NOT_FOUND);
         }
-        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), deptId);
+        rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), deptId);
         return dept;
     }
 

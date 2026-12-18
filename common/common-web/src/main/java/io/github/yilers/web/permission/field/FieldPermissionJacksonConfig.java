@@ -47,7 +47,7 @@ public class FieldPermissionJacksonConfig {
 
         @Override
         public void serializeAsProperty(Object bean, JsonGenerator generator, SerializationContext context) throws Exception {
-            var access = fieldPermissionService.access(key);
+            var access = fieldPermissionService.getPermission(key);
             if (access.viewMode() == FieldViewMode.FULL) {
                 super.serializeAsProperty(bean, generator, context);
             } else if (access.viewMode() == FieldViewMode.MASKED) {
@@ -63,7 +63,7 @@ public class FieldPermissionJacksonConfig {
 
         @Override
         public void serializeAsElement(Object bean, JsonGenerator generator, SerializationContext context) throws Exception {
-            var access = fieldPermissionService.access(key);
+            var access = fieldPermissionService.getPermission(key);
             if (access.viewMode() == FieldViewMode.FULL) {
                 super.serializeAsElement(bean, generator, context);
             } else if (access.viewMode() == FieldViewMode.MASKED) {

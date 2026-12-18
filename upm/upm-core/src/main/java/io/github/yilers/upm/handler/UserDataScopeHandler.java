@@ -41,7 +41,7 @@ public class UserDataScopeHandler {
         if (user == null || tenantId == null || !Objects.equals(tenantId, user.getTenantId())) {
             throw new CommonException(UpmMessage.USER_TENANT_MISMATCH);
         }
-        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), user.getDeptId());
+        rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), user.getDeptId());
         if (writing && !CommonConst.YES.equals(user.getOperable())) {
             throw new CommonException(UpmMessage.USER_NOT_OPERABLE);
         }

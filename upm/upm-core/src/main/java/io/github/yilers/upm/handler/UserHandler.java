@@ -10,6 +10,7 @@ import com.alicp.jetcache.anno.CacheInvalidate;
 import com.baomidou.mybatisplus.core.plugins.IgnoreStrategy;
 import com.baomidou.mybatisplus.core.plugins.InterceptorIgnoreHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import io.github.yilers.api.permission.field.FieldOperation;
 import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.core.enums.UserTypeEnum;
 import io.github.yilers.upm.entity.Permission;
@@ -133,7 +134,7 @@ public class UserHandler {
         if (ObjUtil.isNotEmpty(user)) {
             throw new CommonException(UpmMessage.USER_ACCOUNT_EXISTS);
         }
-        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), request.getDeptId());
+        rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), request.getDeptId());
         List<Long> roleIds = roleAssignmentHandler.rolesForUser(null, request.getRoleIdList());
         User addUser = CglibUtil.copy(request, User.class);
         addUser.setUserType(UserTypeEnum.ADMIN.getCode());
@@ -162,9 +163,9 @@ public class UserHandler {
         }
         long currentUserId = StpUtil.getLoginIdAsLong();
         // 先校验原部门，防止通过修改部门操作数据范围外的用户。
-        rowPermissionService.checkDepartment(currentUserId, oldUser.getDeptId());
+        rowPermissionService.checkPermission(currentUserId, oldUser.getDeptId());
         if (!Objects.equals(oldUser.getDeptId(), request.getDeptId())) {
-            rowPermissionService.checkDepartment(currentUserId, request.getDeptId());
+            rowPermissionService.checkPermission(currentUserId, request.getDeptId());
         }
         String account = request.getAccount();
         User user = userService.findByAccount(account);
@@ -212,7 +213,7 @@ public class UserHandler {
         if (CommonConst.NO.equals(user.getOperable())) {
             throw new CommonException(UpmMessage.USER_NOT_OPERABLE);
         }
-        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), user.getDeptId());
+        rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), user.getDeptId());
         if (id.equals(StpUtil.getLoginIdAsLong())) {
             throw new CommonException(UpmMessage.USER_CANNOT_OPERATE_SELF);
         }
@@ -241,10 +242,10 @@ public class UserHandler {
         // 禁止通过隐藏字段筛选或排序推测原值，前端隐藏搜索项不能替代此校验。
         List<String> sorts = request.getSortFieldList() == null ? List.of() : request.getSortFieldList();
         if (StrUtil.isNotBlank(query.getPhone()) || sorts.contains("phone")) {
-            fieldPermissionService.checkQuery("system:user:phone", "手机号");
+            fieldPermissionService.checkPermission("system:user:phone", "手机号", FieldOperation.QUERY);
         }
         if (StrUtil.isNotBlank(query.getEmail()) || sorts.contains("email")) {
-            fieldPermissionService.checkQuery("system:user:email", "邮箱");
+            fieldPermissionService.checkPermission("system:user:email", "邮箱", FieldOperation.QUERY);
         }
         // 判断当前人有没有平台角色 没有则不能看到平台用户
         List<String> roleList = StpUtil.getRoleList(StpUtil.getLoginId());
@@ -279,7 +280,7 @@ public class UserHandler {
         if (CommonConst.NO.equals(user.getOperable())) {
             throw new CommonException(UpmMessage.USER_NOT_OPERABLE);
         }
-        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), user.getDeptId());
+        rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), user.getDeptId());
         // 判断是不是自己 自己不能删除自己
         if (userId.equals(StpUtil.getLoginIdAsLong())) {
             throw new CommonException(UpmMessage.USER_CANNOT_DELETE_SELF);
@@ -299,7 +300,7 @@ public class UserHandler {
         if (user == null) {
             throw new CommonException(UpmMessage.USER_NOT_FOUND);
         }
-        rowPermissionService.checkDepartment(StpUtil.getLoginIdAsLong(), user.getDeptId());
+        rowPermissionService.checkPermission(StpUtil.getLoginIdAsLong(), user.getDeptId());
         loginRiskHandler.clear(user);
     }
 

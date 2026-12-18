@@ -82,7 +82,7 @@ class UserOptimisticLockTest {
             assertThrows(CommonException.class, () -> handler.updateUser(request));
         }
 
-        verify(rowPermissionService).checkDepartment(99L, 30L);
+        verify(rowPermissionService).checkPermission(99L, 30L);
         verify(userRoleService, never()).deleteByUserId(any());
     }
 

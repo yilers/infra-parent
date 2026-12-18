@@ -1,6 +1,7 @@
 package io.github.yilers.web.permission.field;
 
 import io.github.yilers.api.permission.field.FieldAccess;
+import io.github.yilers.api.permission.field.FieldOperation;
 import io.github.yilers.api.permission.field.FieldPermissionProvider;
 import io.github.yilers.api.permission.field.FieldViewMode;
 import io.github.yilers.web.context.RequestContextHolder;
@@ -21,7 +22,7 @@ public class FieldPermissionService {
 
     /** 只在当前请求内复用，用户或租户发生改变时不会复用之前的策略。 */
     @SuppressWarnings("unchecked")
-    public Map<String, FieldAccess> currentAccess() {
+    public Map<String, FieldAccess> getPermissions() {
         var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
         String key = getClass().getName() + ":" + RequestContextHolder.getTenantId() + ":" + RequestContextHolder.getUserId();
         if (attributes != null) {
@@ -38,21 +39,34 @@ public class FieldPermissionService {
         return result;
     }
 
-    public FieldAccess access(String key) {
-        return currentAccess().getOrDefault(key, fieldPermissionProvider.getIfAvailable() == null ? FieldAccess.HIDDEN : FieldAccess.FULL);
-    }
-
-    /** 查询、排序也可能泄漏字段信息；受保护字段仅完整可见时允许作为条件。 */
-    public void checkQuery(String key, String label) {
-        if (access(key).viewMode() != FieldViewMode.FULL) {
-            throw new CommonException(CommonMessage.FIELD_QUERY_FORBIDDEN, label);
+    /** 读取单个字段策略。宿主未接入 Provider 时隐藏，已接入且未配置限制时完整可见。 */
+    public FieldAccess getPermission(String key) {
+        var access = getPermissions().get(key);
+        if (access != null) {
+            return access;
         }
+        return fieldPermissionProvider.getIfAvailable() == null ? FieldAccess.HIDDEN : FieldAccess.FULL;
     }
 
-    /** 只校验确实提交的字段；隐藏和脱敏值都不能写回。 */
-    public void checkUpdate(String key, String label) {
-        if (access(key).viewMode() != FieldViewMode.FULL) {
-            throw new CommonException(CommonMessage.FIELD_WRITE_FORBIDDEN, label);
+    /** 仅完整可见的字段允许查询、排序或写入。 */
+    public boolean hasPermission(String key) {
+        return getPermission(key).viewMode() == FieldViewMode.FULL;
+    }
+
+    /** 校验字段完整访问权限。 */
+    public void checkPermission(String key, String label) {
+        checkPermission(key, label, FieldOperation.ACCESS);
+    }
+
+    /** 各场景共用完整可见规则，保留查询与写入各自的错误提示。 */
+    public void checkPermission(String key, String label, FieldOperation operation) {
+        if (!hasPermission(key)) {
+            var message = switch (operation) {
+                case ACCESS -> CommonMessage.FIELD_ACCESS_FORBIDDEN;
+                case QUERY -> CommonMessage.FIELD_QUERY_FORBIDDEN;
+                case UPDATE -> CommonMessage.FIELD_WRITE_FORBIDDEN;
+            };
+            throw new CommonException(message, label);
         }
     }
 

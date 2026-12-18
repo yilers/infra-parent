@@ -155,7 +155,7 @@ public class MfaHandler {
             }
             return challenges.locked(operator.getTenantId(), userId, () -> {
                 User target = load(userId);
-                rowPermissionService.checkRecord(operator.getId(), target.getDeptId(), target.getCreateId());
+                rowPermissionService.checkPermission(operator.getId(), target.getDeptId(), target.getCreateId());
                 boolean platformAdmin = StpUtil.hasRole(CommonConst.PLATFORM_ADMIN_ROLE_CODE);
                 if (!platformAdmin && (!CommonConst.YES.equals(target.getOperable())
                         || userRoleService.findRoleListByUserId(userId).stream().anyMatch(role ->

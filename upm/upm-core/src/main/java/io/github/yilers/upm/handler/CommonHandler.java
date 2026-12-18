@@ -55,7 +55,7 @@ public class CommonHandler {
 
     public List<Dept> currentDept() {
         long userId = StpUtil.getLoginIdAsLong();
-        var scope = rowPermissionService.resolve(userId, null);
+        var scope = rowPermissionService.getPermission(userId);
         return switch (scope.kind()) {
             case ALL -> deptService.list();
             case SELF -> Collections.singletonList(deptService.getById(userService.findById(userId).getDeptId()));
@@ -66,7 +66,7 @@ public class CommonHandler {
 
     /** 保留已有 UPM 调用方的数据范围返回格式。 */
     public List<Long> findDataScopeByUserId(Long userId, String resourceCode) {
-        return legacyDepartmentIds(rowPermissionService.resolve(userId, resourceCode));
+        return legacyDepartmentIds(rowPermissionService.getPermission(userId, resourceCode));
     }
 
     /** SSO 已有客户端仍使用原有数据范围表示。 */

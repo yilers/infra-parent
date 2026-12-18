@@ -40,7 +40,7 @@ class UserLoginUnlockTest {
             handler.unlockLogin(10L);
         }
 
-        verify(rowPermissionService).checkDepartment(99L, 20L);
+        verify(rowPermissionService).checkPermission(99L, 20L);
         verify(loginRiskHandler).clear(user);
     }
 

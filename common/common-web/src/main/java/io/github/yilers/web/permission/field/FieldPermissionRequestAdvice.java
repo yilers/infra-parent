@@ -1,6 +1,7 @@
 package io.github.yilers.web.permission.field;
 
 import io.github.yilers.api.permission.field.FieldDefinition;
+import io.github.yilers.api.permission.field.FieldOperation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpInputMessage;
@@ -47,7 +48,7 @@ public class FieldPermissionRequestAdvice extends RequestBodyAdviceAdapter {
         if (input != null) {
             input.reading = false;
             for (FieldDefinition field : input.fields) {
-                fieldPermissionService.checkUpdate(field.key(), field.fieldName());
+                fieldPermissionService.checkPermission(field.key(), field.fieldName(), FieldOperation.UPDATE);
             }
         }
         return body;

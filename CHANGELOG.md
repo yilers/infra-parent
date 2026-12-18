@@ -197,7 +197,7 @@
 
 ### 数据权限
 
-1. 提取可独立接入的[行、列数据权限](doc/common/DATA_PERMISSION.md)，修复用户分页计算行权限时重复查询当前用户的问题，批量加载部门主管标签。
+1. 提取可独立接入的[行、列数据权限](doc/common/DATA_PERMISSION.md)，统一使用 `getPermission` 获取策略、`hasPermission` 判断权限、`checkPermission` 拒绝越权操作。修复用户分页计算行权限时重复查询当前用户的问题，批量加载部门主管标签。
 2. 新增字段目录 `upm_field` 与角色字段限制 `upm_role_field`。默认完整显示，多角色取更严格的限制。支持按范围打码或完全隐藏，隐藏字段不出现在响应中。
 3. 请求 DTO 与响应 VO 共用 `@FieldPermission`。隐藏或打码字段禁止提交，更新时省略可选字段可保留原值。首批接入用户手机号和邮箱。
 4. 字段目录按租户、资源和字段管理，删除后可重新登记，不继承原授权。角色字段关联采用物理删除。详见[字段权限配置](doc/upm/FIELD_PERMISSION.md)。

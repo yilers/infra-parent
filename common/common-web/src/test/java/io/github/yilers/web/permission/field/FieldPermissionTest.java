@@ -3,6 +3,7 @@ package io.github.yilers.web.permission.field;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import io.github.yilers.api.permission.field.*;
 import io.github.yilers.web.exception.CommonException;
+import io.github.yilers.web.i18n.CommonMessage;
 import org.junit.jupiter.api.Test;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -32,6 +33,35 @@ class FieldPermissionTest {
         var factory = new DefaultListableBeanFactory();
         factory.registerSingleton("policy", (FieldPermissionProvider) access::get);
         return new FieldPermissionService(factory.getBeanProvider(FieldPermissionProvider.class));
+    }
+
+    @Test
+    void checksFullAccessAndKeepsOperationSpecificMessages() {
+        assertTrue(fieldPermissionService.getPermissions().isEmpty());
+        assertEquals(FieldAccess.FULL, fieldPermissionService.getPermission(KEY));
+        assertTrue(fieldPermissionService.hasPermission(KEY));
+        assertDoesNotThrow(() -> fieldPermissionService.checkPermission(KEY, "手机号"));
+
+        for (var restriction : List.of(FieldAccess.HIDDEN, masked(FieldMaskRule.Mode.FROM_START, 4, 7, null))) {
+            access.set(Map.of(KEY, restriction));
+            assertEquals(restriction, fieldPermissionService.getPermission(KEY));
+            assertFalse(fieldPermissionService.hasPermission(KEY));
+            assertEquals(CommonMessage.FIELD_ACCESS_FORBIDDEN, assertThrows(CommonException.class,
+                    () -> fieldPermissionService.checkPermission(KEY, "手机号")).getMessageCode());
+            assertEquals(CommonMessage.FIELD_QUERY_FORBIDDEN, assertThrows(CommonException.class,
+                    () -> fieldPermissionService.checkPermission(KEY, "手机号", FieldOperation.QUERY)).getMessageCode());
+            assertEquals(CommonMessage.FIELD_WRITE_FORBIDDEN, assertThrows(CommonException.class,
+                    () -> fieldPermissionService.checkPermission(KEY, "手机号", FieldOperation.UPDATE)).getMessageCode());
+        }
+    }
+
+    @Test
+    void deniesAccessWithoutProvider() {
+        var factory = new DefaultListableBeanFactory();
+        var service = new FieldPermissionService(factory.getBeanProvider(FieldPermissionProvider.class));
+        assertEquals(FieldAccess.HIDDEN, service.getPermission(KEY));
+        assertFalse(service.hasPermission(KEY));
+        assertThrows(CommonException.class, () -> service.checkPermission(KEY, "手机号"));
     }
 
     private JsonMapper mapper() {

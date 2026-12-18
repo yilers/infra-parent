@@ -99,14 +99,14 @@ class UserDataScopeUpdateTest {
     @Test
     void rejectsOriginalDepartmentOutsideScopeEvenWhenTargetIsAllowed() {
         User user = existingUser();
-        doThrow(new CommonException("越权操作")).when(rowPermissionService).checkDepartment(99L, 20L);
+        doThrow(new CommonException("越权操作")).when(rowPermissionService).checkPermission(99L, 20L);
 
         try (var stp = mockStatic(StpUtil.class)) {
             stp.when(StpUtil::getLoginIdAsLong).thenReturn(99L);
             assertThrows(CommonException.class, () -> handler.updateUser(request(30L)));
         }
 
-        verify(rowPermissionService, never()).checkDepartment(99L, 30L);
+        verify(rowPermissionService, never()).checkPermission(99L, 30L);
         verify(userService, never()).updateById(any());
         verifyNoInteractions(userRoleService);
         assertEquals(20L, user.getDeptId());
@@ -115,7 +115,7 @@ class UserDataScopeUpdateTest {
     @Test
     void rejectsTargetDepartmentOutsideScope() {
         User user = existingUser();
-        doThrow(new CommonException("越权操作")).when(rowPermissionService).checkDepartment(99L, 30L);
+        doThrow(new CommonException("越权操作")).when(rowPermissionService).checkPermission(99L, 30L);
 
         try (var stp = mockStatic(StpUtil.class)) {
             stp.when(StpUtil::getLoginIdAsLong).thenReturn(99L);
@@ -123,8 +123,8 @@ class UserDataScopeUpdateTest {
         }
 
         var order = inOrder(rowPermissionService);
-        order.verify(rowPermissionService).checkDepartment(99L, 20L);
-        order.verify(rowPermissionService).checkDepartment(99L, 30L);
+        order.verify(rowPermissionService).checkPermission(99L, 20L);
+        order.verify(rowPermissionService).checkPermission(99L, 30L);
         verify(userService, never()).updateById(any());
         verifyNoInteractions(userRoleService);
         assertEquals(20L, user.getDeptId());
@@ -141,7 +141,7 @@ class UserDataScopeUpdateTest {
         }
 
         var order = inOrder(rowPermissionService, userService);
-        order.verify(rowPermissionService).checkDepartment(99L, 20L);
+        order.verify(rowPermissionService).checkPermission(99L, 20L);
         order.verify(userService).updateById(user);
         verifyNoMoreInteractions(commonHandler);
         verify(userService).cleanCache(10L);
@@ -159,8 +159,8 @@ class UserDataScopeUpdateTest {
         }
 
         var order = inOrder(rowPermissionService, userService);
-        order.verify(rowPermissionService).checkDepartment(99L, 20L);
-        order.verify(rowPermissionService).checkDepartment(99L, 30L);
+        order.verify(rowPermissionService).checkPermission(99L, 20L);
+        order.verify(rowPermissionService).checkPermission(99L, 30L);
         order.verify(userService).updateById(user);
         assertEquals(30L, user.getDeptId());
         verify(userRoleService).saveUserRoleRelation(10L, List.of(1L));

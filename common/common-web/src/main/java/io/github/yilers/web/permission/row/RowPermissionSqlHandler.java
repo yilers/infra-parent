@@ -208,7 +208,7 @@ public class RowPermissionSqlHandler implements MultiDataPermissionHandler {
         String prefix = buildAliasPrefix(alias);
 
         Long userId = RequestContextHolder.getUserId();
-        var scope = rowPermissionService.resolve(userId, null);
+        var scope = rowPermissionService.getPermission(userId);
         return switch (scope.kind()) {
             case ALL -> "1 = 1";
             case SELF -> prefix + userField + " = " + userId;

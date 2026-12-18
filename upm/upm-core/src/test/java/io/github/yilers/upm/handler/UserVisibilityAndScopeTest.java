@@ -58,7 +58,7 @@ class UserVisibilityAndScopeTest {
         target.setTenantId(1L);
         try (var login = mockStatic(StpUtil.class)) {
             login.when(StpUtil::getLoginIdAsLong).thenReturn(99L);
-            doThrow(new CommonException("越权操作")).when(rowPermissionService).checkDepartment(99L, 20L);
+            doThrow(new CommonException("越权操作")).when(rowPermissionService).checkPermission(99L, 20L);
             assertThrows(CommonException.class, () -> scopeHandler.findByUserId(10L));
             assertThrows(CommonException.class, () -> scopeHandler.bind(request()));
         }
