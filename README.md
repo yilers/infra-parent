@@ -70,7 +70,7 @@ infra-parent
 │   ├── upm-api           # UPM 实体、请求响应对象和服务契约
 │   ├── upm-core          # UPM 业务、HTTP 接口、SSO Server 和内置前端
 │   └── upm-start         # UPM 独立部署入口
-├── file                  # 文件服务预留模块（规划中）
+├── file                  # 文件服务（本地及 RustFS/S3）
 ├── shortlink             # 短链 API 契约与实现
 ├── notice                # 站内消息、邮件与模板服务
 ├── flow                  # Warm-Flow 1.8.9 工作流底座、流程定义与个人审批中心
@@ -295,6 +295,10 @@ https://upm.example.com/third-auth-callback.html
 - **列权限**由响应 VO 和请求 DTO 共用 `@FieldPermission` 声明。字段默认完整可见，多个角色的限制取更严格的结果。打码字段和隐藏字段都不能回写，修改时省略可选字段会保留原值。 [列权限接入示例](doc/common/DATA_PERMISSION.md#列权限) · [UPM 角色字段配置](doc/upm/FIELD_PERMISSION.md)
 - **独立服务**可依赖 `common-web`，通过 `RowPermissionProvider` 和 `FieldPermissionProvider` 接入自己的权限策略。 [独立服务接入](doc/common/DATA_PERMISSION.md#独立服务接入)
 
+## 文件服务（File，1.2.2 开发版）
+
+统一启动器支持按租户管理本地及 RustFS/S3 存储。可使用普通上传、预签名、分片续传、秒传和范围下载。已有库先执行[文件服务迁移](sql/migration/README.md#文件服务20261223)。详见[文件服务接入](doc/file/README.md)、[前端上传](doc/file/UPLOAD.md)和[外部 API](doc/file/API.md)。
+
 ## 通知服务（Notice）
 
 支持多租户站内公告/定向消息、个人消息中心与铃铛分类未读统计，以及租户SMTP配置、HTML/纯文本/Markdown邮件模板、异步发送和失败重试。通知模块通过Provider获取宿主基础数据，不直接依赖UPM实现。已有库须先执行Notice增量SQL，再启用任务扫描；使用邮件还需配置独立加密主密钥与SMTP账号。详见 [Notice接入说明](doc/notice/README.md)。
@@ -312,7 +316,7 @@ https://upm.example.com/third-auth-callback.html
 - [租户应用菜单同步](doc/upm/TENANT_PERMISSION_SYNC.md)
 - [工作流说明](doc/flow/README.md)
 - [通知服务接入](doc/notice/README.md)
-- [文件服务规划](doc/file/README.md)
+- [文件服务接入](doc/file/README.md)
 - [SQL 执行说明](sql/README.md)
 
 ## 常用命令

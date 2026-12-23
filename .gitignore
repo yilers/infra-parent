@@ -50,3 +50,4 @@ build/
 /docker/config/redisson.yml
 /docker/.deployment-mode
 /docker/compose.redis.yaml
+**/data/files/

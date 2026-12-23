@@ -11,3 +11,4 @@ docker/.deployment-mode
 docker/compose.redis.yaml
 log
 **/.DS_Store
+**/data/files

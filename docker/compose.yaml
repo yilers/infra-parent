@@ -23,11 +23,14 @@ services:
       UPM_API_SECRET_KEY: ${UPM_API_SECRET_KEY:?请设置 UPM_API_SECRET_KEY}
       UPM_MFA_SECRET_KEY: ${UPM_MFA_SECRET_KEY:-}
       UPM_MFA_POLICY: ${UPM_MFA_POLICY:-OPTIONAL}
+      FILE_SECRET_KEY: ${FILE_SECRET_KEY:-}
+      FILE_ALLOWED_ENDPOINTS: ${FILE_ALLOWED_ENDPOINTS:-}
       SHORTLINK_MASTER_KEY: ${SHORTLINK_MASTER_KEY:?请设置 SHORTLINK_MASTER_KEY}
     volumes:
       - ./config/application-prod.yml:/app/config/application-prod.yml:ro
       - ./config/redisson.yml:/app/config/redisson.yml:ro
       - infra_logs:/app/log
+      - infra_files:/app/data/files
     stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:9000/actuator/health"]
@@ -43,3 +46,4 @@ services:
 
 volumes:
   infra_logs:
+  infra_files:

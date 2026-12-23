@@ -10,7 +10,7 @@
 | [Flow 工作流](flow/README.md) | 流程设计、审批中心、动态办理人和请假示例 |
 | [Shortlink 短链](shortlink/README.md) | 域名、命名空间、号段、有效期和系统调用 |
 | [Notice 通知](notice/README.md) | 站内消息、SMTP、邮件模板和持久化发送任务 |
-| [File 文件服务](file/README.md) | 文件上传、下载和存储规划 |
+| [File 文件服务](file/README.md) | 本地及 RustFS/S3、分片续传、预签名和外部 API |
 
 ## 公共能力
 

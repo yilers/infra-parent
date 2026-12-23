@@ -96,3 +96,7 @@ curl -fsS http://127.0.0.1:9000/actuator/health
 更新前先备份数据库和主密钥、查阅版本说明并按需执行增量 SQL。如果 SQL 要求停写，应先执行 `./docker/deploy.sh stop`，完成备份和迁移后再更新；脚本不自动运行 SQL。不要随意使用带 `-v` 的删除命令，否则可能删除数据库、Redis 和日志数据卷。
 
 构建镜像需要访问基础镜像仓库和 Maven 依赖仓库；部署机器无法联网时，需要预先准备镜像及依赖，或在能联网的环境构建并安全分发镜像。
+
+### 文件服务
+
+本地上传目录 `/app/data/files` 使用命名卷 `infra_files`，重建容器时保留。备份时同时备份数据库和文件卷。不要将用户上传目录加入构建上下文。S3 平台可在部署环境中设置 `FILE_SECRET_KEY` 和 `FILE_ALLOWED_ENDPOINTS`，详见 [RustFS 配置](../doc/file/RUSTFS.md)。

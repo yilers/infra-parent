@@ -14,8 +14,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 infra \
     && useradd --system --uid 10001 --gid infra --home-dir /app infra \
-    && mkdir -p /app/log \
-    && chown infra:infra /app/log
+    && mkdir -p /app/log /app/data/files \
+    && chown infra:infra /app/log /app/data/files
 COPY --from=build --chown=infra:infra /tmp/infra.jar /app/infra.jar
 USER infra
 EXPOSE 9000
