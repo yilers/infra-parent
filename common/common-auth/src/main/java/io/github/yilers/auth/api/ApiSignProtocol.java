@@ -54,6 +54,21 @@ public final class ApiSignProtocol {
         return values;
     }
 
+    /** v2 分别签署原始元数据和流式文件摘要，避免依赖随机的 multipart boundary。 */
+    public static Map<String, String> multipartParameters(String key, String path, String timestamp,
+            String nonce, byte[] meta, java.io.InputStream file) throws java.io.IOException {
+        Map<String, String> values = parameters(key, "POST", path, timestamp, nonce, meta);
+        values.put("version", "2");
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            file.transferTo(new java.security.DigestOutputStream(java.io.OutputStream.nullOutputStream(), digest));
+            values.put("fileHash", HexFormat.of().formatHex(digest.digest()));
+            return values;
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public static String sha256(String value) {
         return sha256(value.getBytes(StandardCharsets.UTF_8));
     }

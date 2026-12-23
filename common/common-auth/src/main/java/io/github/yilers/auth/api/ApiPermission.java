@@ -10,4 +10,7 @@ public @interface ApiPermission {
     String code();
     String name();
     String group();
+
+    /** 显式启用 meta + file 双分段验签，已有 JSON 接口继续使用 v1。 */
+    boolean multipart() default false;
 }

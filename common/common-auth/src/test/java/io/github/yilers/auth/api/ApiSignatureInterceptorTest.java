@@ -38,6 +38,8 @@ class ApiSignatureInterceptorTest {
     static class Controller {
         @ApiPermission(code = "create", name = "创建", group = "测试")
         public void create() {}
+        @ApiPermission(code = "create", name = "创建", group = "测试", multipart = true)
+        public void upload() {}
         public void unprotected() {}
     }
 
@@ -123,6 +125,35 @@ class ApiSignatureInterceptorTest {
                 .map(entry -> entry.getKey() + "=" + entry.getValue())
                 .collect(java.util.stream.Collectors.joining("&")) + "&key=" + SECRET;
         assertEquals(ApiSignProtocol.sha256(canonical), ApiSignProtocol.template(SECRET).createSign(fields));
+    }
+
+    @Test
+    void signedMultipartBindsBothSegmentsAndRejectsExtraFields() throws Exception {
+        when(providers.getObject()).thenReturn(provider);
+        when(stores.getObject()).thenReturn(redis);
+        when(provider.findByAccessKey(KEY)).thenReturn(new ApiCredentialIdentity(7L, 2L, SECRET, Set.of("create"), 60));
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.setIfAbsent(anyString(), eq("1"), any(Duration.class))).thenReturn(true);
+        when(redis.execute(any(DefaultRedisScript.class), anyList())).thenReturn(1L);
+        var handler = new HandlerMethod(new Controller(), Controller.class.getMethod("upload"));
+        var meta = "{}".getBytes(StandardCharsets.UTF_8);
+        var data = new byte[]{0, 1, 2};
+        var request = signedRequest("{}");
+        request.setContentType("multipart/form-data; boundary=test");
+        request.addPart(new org.springframework.mock.web.MockPart("meta", meta));
+        request.addPart(new org.springframework.mock.web.MockPart("file", "demo", data));
+        var params = ApiSignProtocol.multipartParameters(KEY, PATH, request.getHeader(ApiSignProtocol.TIMESTAMP),
+                request.getHeader(ApiSignProtocol.NONCE), meta, new java.io.ByteArrayInputStream(data));
+        request.removeHeader(ApiSignProtocol.SIGNATURE);
+        request.addHeader(ApiSignProtocol.SIGNATURE, ApiSignProtocol.template(SECRET).createSign(params));
+        assertTrue(interceptor.preHandle(request, new MockHttpServletResponse(), handler));
+        ApiCallerContext.clear();
+        request.removeHeader(ApiSignProtocol.SIGNATURE);
+        params.put("fileHash", ApiSignProtocol.sha256("other"));
+        request.addHeader(ApiSignProtocol.SIGNATURE, ApiSignProtocol.template(SECRET).createSign(params));
+        assertFalse(interceptor.preHandle(request, new MockHttpServletResponse(), handler));
+        request.addPart(new org.springframework.mock.web.MockPart("meta", meta));
+        assertFalse(interceptor.preHandle(request, new MockHttpServletResponse(), handler));
     }
 
     private MockHttpServletRequest signedRequest(String body) {

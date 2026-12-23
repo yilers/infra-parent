@@ -52,7 +52,7 @@ public class ApiSignatureInterceptor implements HandlerInterceptor {
         ApiPermission permission = method.getMethodAnnotation(ApiPermission.class);
         if (!"POST".equals(request.getMethod()) || request.getQueryString() != null
                 || request.getContentType() == null
-                || !request.getContentType().toLowerCase(Locale.ROOT).startsWith("application/json")) {
+                || !request.getContentType().toLowerCase(Locale.ROOT).startsWith(permission.multipart() ? "multipart/form-data" : "application/json")) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, ApiAuthMessages.resolve(ApiAuthMessages.Code.REQUEST_INVALID, request));
             return false;
         }
@@ -66,7 +66,7 @@ public class ApiSignatureInterceptor implements HandlerInterceptor {
         String stage = "读取签名正文";
         try {
             byte[] body = (byte[]) request.getAttribute(ApiBodyFilter.BODY_ATTRIBUTE);
-            if (body == null) {
+            if (!permission.multipart() && body == null) {
                 throw new IllegalStateException("签名正文过滤器未提供正文");
             }
             stage = "读取调用凭证";
@@ -79,8 +79,22 @@ public class ApiSignatureInterceptor implements HandlerInterceptor {
             if (!template.isValidTimestamp(Long.parseLong(timestamp))) {
                 return rejectAuthentication(request, response);
             }
-            Map<String, String> values = ApiSignProtocol.parameters(key, request.getMethod(),
-                    request.getRequestURI(), timestamp, nonce, body);
+            Map<String, String> values;
+            if (permission.multipart()) {
+                var meta = request.getPart("meta");
+                var file = request.getPart("file");
+                if (meta == null || file == null || request.getParts().size() != 2
+                        || meta.getSize() > ApiSignProtocol.MAX_BODY_BYTES) {
+                    return rejectAuthentication(request, response);
+                }
+                try (var data = meta.getInputStream(); var content = file.getInputStream()) {
+                    values = ApiSignProtocol.multipartParameters(key, request.getRequestURI(), timestamp,
+                            nonce, data.readAllBytes(), content);
+                }
+            } else {
+                values = ApiSignProtocol.parameters(key, request.getMethod(),
+                        request.getRequestURI(), timestamp, nonce, body);
+            }
             String expected = template.createSign(values);
             if (!java.security.MessageDigest.isEqual(
                     expected.getBytes(java.nio.charset.StandardCharsets.US_ASCII),

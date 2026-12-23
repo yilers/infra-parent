@@ -25,6 +25,12 @@ public class ApiBodyFilter extends OncePerRequestFilter {
             throws IOException, ServletException {
         ApiCallerContext.clear();
         try {
+            // 文件由 Servlet 容器按 multipart 阈值落盘，不能用 JSON 缓冲区截断或重复包装。
+            if (request.getContentType() != null && request.getContentType()
+                    .toLowerCase(java.util.Locale.ROOT).startsWith("multipart/form-data")) {
+                chain.doFilter(request, response);
+                return;
+            }
             byte[] body = request.getInputStream().readNBytes(ApiSignProtocol.MAX_BODY_BYTES + 1);
             if (body.length > ApiSignProtocol.MAX_BODY_BYTES) {
                 response.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
