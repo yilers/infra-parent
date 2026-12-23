@@ -1,0 +1,125 @@
+package io.github.yilers.file;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import io.github.yilers.file.entity.*;
+import io.github.yilers.file.model.StorageKind;
+import io.github.yilers.file.model.Upload.Channel;
+import io.github.yilers.file.model.Upload.Mode;
+import io.github.yilers.file.service.UploadRules;
+import io.github.yilers.file.storage.*;
+import io.github.yilers.web.exception.CommonException;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.HttpMethod;
+
+import java.io.*;
+import java.nio.file.Path;
+import java.util.*;
+
+class FileStorageTest {
+    @Test
+    void localPartsResumeAndMerge(@TempDir Path root) {
+        var registry = new StorageRegistry(root.toString(), "", new StorageSecretCipher(""));
+        var config = new FilePlatformConfig();
+        config.setTenantId(1L);
+        config.setId(2L);
+        config.setKind(StorageKind.LOCAL);
+        config.setVersion(1);
+        try {
+            var sdk = registry.client(config);
+            var remote =
+                    sdk.initiateMultipartUpload()
+                            .setPath("1/")
+                            .setSaveFilename("object")
+                            .setOriginalFilename("a.txt")
+                            .setContentType("application/octet-stream")
+                            .setSize(6L)
+                            .init();
+            var target = new StoredObject(sdk, "1/object", 6L, remote.getUploadId());
+            assertFalse(sdk.exists(target.info()));
+            sdk.uploadPart(target.info(), 2, new ByteArrayInputStream("def".getBytes()), 3L)
+                    .upload();
+            assertEquals(2, target.parts().getFirst().getPartNumber());
+            sdk.uploadPart(target.info(), 1, new ByteArrayInputStream("abc".getBytes()), 3L)
+                    .upload();
+            sdk.completeMultipartUpload(target.info()).setPartInfoList(target.parts()).complete();
+            assertEquals(6L, sdk.getFile(target.info()).getSize());
+            assertEquals(
+                    "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721",
+                    target.checksum());
+            assertTrue(sdk.delete(target.info()));
+        } finally {
+            registry.close();
+        }
+    }
+
+    @Test
+    void rustfsSigningUsesPublicEndpoint() {
+        var cipher = new StorageSecretCipher(Base64.getEncoder().encodeToString(new byte[32]));
+        var registry =
+                new StorageRegistry(".", "http://rustfs:9000,https://objects.example.org", cipher);
+        var config = new FilePlatformConfig();
+        config.setTenantId(1L);
+        config.setId(2L);
+        config.setKind(StorageKind.S3);
+        config.setVersion(1);
+        config.setAccessKey("test");
+        config.setSecretCipher(cipher.encrypt("example"));
+        config.setBucket("test-bucket");
+        config.setEndpoint("http://rustfs:9000");
+        config.setSignEndpoint("https://objects.example.org");
+        config.setRegion("us-east-1");
+        try {
+            var target = new StoredObject(registry.client(config), "1/object", 6L, "upload");
+            assertTrue(
+                    target.sign(HttpMethod.PUT, null, 300)
+                            .url()
+                            .startsWith("https://objects.example.org/test-bucket/1/object?"));
+            assertTrue(target.sign(HttpMethod.PUT, 2, 300).url().contains("partNumber=2"));
+            assertThrows(CommonException.class, () -> registry.validateEndpoint("http://other"));
+        } finally {
+            registry.close();
+        }
+    }
+
+    @Test
+    void storageNamesAndPrefixes() {
+        assertEquals("", UploadRules.normalizePrefix(null));
+        assertEquals("local/docs", UploadRules.normalizePrefix("local/docs/"));
+        assertThrows(CommonException.class, () -> UploadRules.normalizePrefix("/local"));
+        assertThrows(CommonException.class, () -> UploadRules.normalizePrefix("local//docs"));
+        assertTrue(UploadRules.storageFilename("报告.v1.PDF").endsWith(".PDF"));
+        for (var name : List.of(".env", "README", "file.", "file.a?b")) {
+            assertDoesNotThrow(
+                    () -> {
+                        UUID.fromString(UploadRules.storageFilename(name));
+                    });
+        }
+    }
+
+    @Test
+    void rules() {
+        var config = new FileConfig();
+        config.setMode(Channel.BOTH);
+        config.setMaxBytes(Long.MAX_VALUE);
+        config.setExtensions("pdf,jpg");
+        assertEquals(
+                Mode.SERVER_MULTIPART,
+                UploadRules.select(config, Mode.AUTO, UploadRules.AUTO_THRESHOLD, false));
+        assertEquals(Mode.DIRECT, UploadRules.select(config, Mode.AUTO, 1, true));
+        assertThrows(
+                CommonException.class, () -> UploadRules.select(config, Mode.DIRECT, 1, false));
+        config.setMode(Channel.SERVER);
+        assertThrows(CommonException.class, () -> UploadRules.select(config, Mode.DIRECT, 1, true));
+        config.setMode(Channel.DIRECT);
+        assertThrows(CommonException.class, () -> UploadRules.select(config, Mode.SERVER, 1, true));
+        assertThrows(CommonException.class, () -> UploadRules.validate(config, "../a.pdf", 1));
+        var task = new FileTask();
+        task.setFileSize(1024 * UploadRules.MIB);
+        task.setPartSize(UploadRules.DEFAULT_PART);
+        assertEquals(4 * UploadRules.MIB, UploadRules.expected(task, 103));
+        assertThrows(CommonException.class, () -> UploadRules.expected(task, 104));
+    }
+}

@@ -218,3 +218,23 @@ WHERE tenant_id = 1 AND permission_code = 'system:user:mfa:reset' AND deleted = 
 ```
 
 前两条查询可返回空结果，最后一条应返回用户管理下的一个按钮。若缺失，核对租户 1 的 infra 应用和 `system:user:unlock` 按钮后重跑。
+
+## 文件服务（20261223）
+
+已有 1.2.1 库先备份、停止写入，按数据库类型执行 [MySQL](20261223_file.mysql.sql) 或 [PostgreSQL](20261223_file.postgres.sql)。新库只执行对应全量脚本。依赖已有的 infra 应用、菜单、角色和调用凭证。独立宿主只需要文件表和索引，可在第一条菜单分配语句前停止。
+
+存量同名表不会自动修复，部分执行失败时先核对七张表的字段、主键和索引，修复差异后再重跑。菜单和管理员授权按现有记录补缺。执行结束后重新登录，配置平台及上传规则，见[文件服务](../../doc/file/README.md)。
+
+```sql
+SELECT tenant_id, permission_name, permission_code, component
+FROM upm_permission
+WHERE deleted = 0 AND device = 'web'
+  AND (permission_code LIKE 'file:%' OR (menu_url = 'file' AND permission_type = 0))
+ORDER BY tenant_id, id;
+
+SELECT tenant_id, COUNT(*) FROM file_config
+WHERE deleted = 0 AND usable = 1 AND is_default = 1
+GROUP BY tenant_id HAVING COUNT(*) > 1;
+```
+
+每个 infra 应用预期 1 个目录、4 个页面、12 个按钮。第二个查询应返回空结果。

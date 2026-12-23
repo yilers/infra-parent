@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.yilers.file.mapper.FileCleanupMapper">
+    <select id="expired" resultType="io.github.yilers.file.mapper.FileCleanupMapper$Candidate">
+        SELECT id, tenant_id FROM file_task
+        WHERE expire_time &lt; #{now} AND (status = 'UPLOADING' OR (mode = 'DIRECT' AND status IN ('COMPLETED','ABORTED')))
+        ORDER BY expire_time LIMIT 100
+    </select>
+    <select id="unreferenced" resultType="io.github.yilers.file.mapper.FileCleanupMapper$Candidate">
+        SELECT s.id, s.tenant_id FROM file_storage s WHERE s.create_time &lt; #{before}
+        AND NOT EXISTS (SELECT 1 FROM file_info i WHERE i.tenant_id=s.tenant_id AND i.storage_id=s.id AND i.deleted=0)
+        ORDER BY s.id LIMIT 100
+    </select>
+</mapper>
