@@ -48,7 +48,7 @@
 
     <properties>
         <skipTests>true</skipTests>
-        <revision>1.2.1</revision>
+        <revision>1.2.2</revision>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -82,8 +82,9 @@
         <commonmark.version>0.33.0</commonmark.version>
         <!-- https://central.sonatype.com/artifact/org.dromara.sms4j/sms4j-spring-boot-starter/versions -->
         <sms4j.version>3.3.7</sms4j.version>
+        <aws-sdk.version>2.61.6</aws-sdk.version>
         <!-- github.com/yilers/x-file-storage -->
-        <x-file-storage-spring.version>3.0.1</x-file-storage-spring.version>
+        <x-file-storage-spring.version>3.0.2</x-file-storage-spring.version>
         <!-- https://central.sonatype.com/artifact/com.alicp.jetcache/jetcache-starter-redisson/versions -->
         <jetcache.version>2.8.0.RC</jetcache.version>
         <!-- https://central.sonatype.com/artifact/org.lionsoul/ip2region/versions -->
@@ -121,6 +122,13 @@
     <!-- ✅ 统一依赖版本管理 -->
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${aws-sdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <!-- Spring Boot BOM（可选） -->
             <dependency>
                 <groupId>org.springframework.boot</groupId>
