@@ -82,7 +82,7 @@
         <commonmark.version>0.33.0</commonmark.version>
         <!-- https://central.sonatype.com/artifact/org.dromara.sms4j/sms4j-spring-boot-starter/versions -->
         <sms4j.version>3.3.7</sms4j.version>
-        <aws-sdk.version>2.61.6</aws-sdk.version>
+        <aws-sdk.version>2.61.7</aws-sdk.version>
         <!-- github.com/yilers/x-file-storage -->
         <x-file-storage-spring.version>3.0.2</x-file-storage-spring.version>
         <!-- https://central.sonatype.com/artifact/com.alicp.jetcache/jetcache-starter-redisson/versions -->
@@ -106,7 +106,7 @@
         <!-- https://central.sonatype.com/artifact/org.apache.maven.plugins/maven-javadoc-plugin/versions -->
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <!-- https://central.sonatype.com/artifact/org.apache.maven.plugins/maven-source-plugin/versions -->
-        <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
+        <maven-source-plugin.version>3.5.0</maven-source-plugin.version>
         <!-- https://central.sonatype.com/artifact/org.apache.maven.plugins/maven-gpg-plugin/versions -->
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
         <!-- https://central.sonatype.com/artifact/org.sonatype.central/central-publishing-maven-plugin/versions -->
