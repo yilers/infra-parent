@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="io.github.yilers.file.mapper.FileInfoMapper">
+    <update id="assignPublicCode">
+        UPDATE file_info SET public_code = #{code}
+        WHERE id = #{id} AND deleted = 0 AND public_code IS NULL
+    </update>
+
+    <select id="publicCode" resultType="string">
+        SELECT public_code FROM file_info WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="locatePublicFile" resultType="io.github.yilers.file.entity.FileInfo">
+        SELECT id, tenant_id FROM file_info WHERE public_code = #{code} AND deleted = 0
+    </select>
+
     <select id="files" resultType="io.github.yilers.file.model.FileView">
         SELECT f.*, s.platform_id, p.name AS platform_name, p.access_mode
         FROM file_info f

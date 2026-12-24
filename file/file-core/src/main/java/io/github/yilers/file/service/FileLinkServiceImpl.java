@@ -36,6 +36,7 @@ public class FileLinkServiceImpl implements FileLinkService {
     private final StorageRegistry registry;
     private final ObjectProvider<StringRedisTemplate> redis;
     private final ObjectProvider<FileUserProvider> userProvider;
+    private final ObjectProvider<FileTenantProvider> tenantProvider;
 
     private FileStorage storage(FileInfo info) {
         var storage = fileStorageMapper.selectById(info.getStorageId());
@@ -79,6 +80,24 @@ public class FileLinkServiceImpl implements FileLinkService {
         var storage = storage(info);
         var platform = fileAccess.platform(storage.getPlatformId());
         String type = FileCategory.contentType(info.getFileName());
+        // 预览始终使用短期票据，只有显式分享才生成长期地址，避免预览绕过分享权限。
+        if (!preview
+                && platform.getKind() == StorageKind.LOCAL
+                && platform.getAccessMode() == FileAccessMode.PUBLIC) {
+            var tenants = tenantProvider.getIfAvailable();
+            require(tenants != null && tenants.isUsable(info.getTenantId()), "未配置租户校验或租户不可用");
+            String code = fileInfoMapper.publicCode(info.getId());
+            if (code == null) {
+                String candidate = UUID.randomUUID().toString();
+                code =
+                        fileInfoMapper.assignPublicCode(info.getId(), candidate) == 1
+                                ? candidate
+                                : fileInfoMapper.publicCode(info.getId());
+            }
+            require(code != null, "文件不存在");
+            return new FileLink(
+                    info.getId(), info.getFileName(), type, "/public/file/access/" + code, null);
+        }
         // 公开分享复用浏览器可达端点。预览仍使用签名覆盖响应类型，避免旧文件触发下载。
         if (!preview
                 && platform.getKind() == StorageKind.S3
@@ -134,17 +153,35 @@ public class FileLinkServiceImpl implements FileLinkService {
         String value = redis.getObject().opsForValue().get(KEY_PREFIX + ticket);
         if (value == null) return null;
         String[] ids = value.split(":");
+        return resolveLocal(Long.valueOf(ids[0]), Long.valueOf(ids[1]), false);
+    }
+
+    @Override
+    public LocalFile resolvePublic(String publicCode) {
+        if (publicCode == null || !publicCode.matches("[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}"))
+            return null;
+        var target = fileInfoMapper.locatePublicFile(publicCode);
+        if (target == null) return null;
+        return resolveLocal(target.getTenantId(), target.getId(), true);
+    }
+
+    private LocalFile resolveLocal(Long tenantId, Long fileId, boolean publicLink) {
         var previous = RequestContextHolder.getContext();
         RequestContextHolder.clear();
         try {
-            RequestContextHolder.setTenantId(Long.valueOf(ids[0]));
-            var info = fileInfoMapper.selectById(Long.valueOf(ids[1]));
-            if (info == null) return null;
+            RequestContextHolder.setTenantId(tenantId);
+            var tenants = tenantProvider.getIfAvailable();
+            // 未接入租户校验的独立宿主仍可使用临时票据，公开链接默认拒绝。
+            if (tenants == null ? publicLink : !tenants.isUsable(tenantId)) return null;
+            var info = fileInfoMapper.selectById(fileId);
+            if (info == null || !tenantId.equals(info.getTenantId())) return null;
             var config = fileConfigMapper.selectById(info.getConfigId());
             if (config == null || !YES.equals(config.getUsable())) return null;
-            var storage = storage(info);
-            var platform = fileAccess.platform(storage.getPlatformId());
-            if (platform.getKind() != StorageKind.LOCAL) return null;
+            var storage = fileStorageMapper.selectById(info.getStorageId());
+            if (storage == null) return null;
+            var platform = fileAccess.usablePlatform(storage.getPlatformId());
+            if (platform == null || platform.getKind() != StorageKind.LOCAL) return null;
+            if (publicLink && platform.getAccessMode() != FileAccessMode.PUBLIC) return null;
             return new LocalFile(info, object(platform, storage)::read);
         } finally {
             RequestContextHolder.clear();

@@ -46,9 +46,10 @@ class FileLifecycleTest {
         try (var connection = data.getConnection();
                 var statement = connection.createStatement()) {
             var sql = Files.readString(path).split("INSERT INTO upm_permission")[0];
+            // 独立文件模块只跳过 UPM 菜单授权，保留其前后的文件表变更。
             sql +=
                     Files.readString(path.resolveSibling("20261224_file_access.postgres.sql"))
-                            .split("INSERT INTO upm_permission")[0];
+                            .replaceFirst("(?s)-- UPM 分享权限开始.*?-- UPM 分享权限结束", "");
             statement.execute(sql.replaceAll("(?m)^CREATE UNIQUE INDEX .*WHERE .*;$", ""));
         }
         var config =
@@ -163,6 +164,9 @@ class FileLifecycleTest {
             ValueOperations<String, String> values = mock(ValueOperations.class);
             when(redis.opsForValue()).thenReturn(values);
             beans.registerSingleton("redis", redis);
+            var tenants = mock(FileTenantProvider.class);
+            when(tenants.isUsable(1L)).thenReturn(true);
+            beans.registerSingleton("tenants", tenants);
             var links =
                     new FileLinkServiceImpl(
                             files,
@@ -172,7 +176,8 @@ class FileLifecycleTest {
                             configs,
                             registry,
                             beans.getBeanProvider(StringRedisTemplate.class),
-                            beans.getBeanProvider(FileUserProvider.class));
+                            beans.getBeanProvider(FileUserProvider.class),
+                            beans.getBeanProvider(FileTenantProvider.class));
             assertNull(links.detail(first.getId(), false).getObjectKey());
             assertEquals(key, links.detail(first.getId(), true).getObjectKey());
             assertThrows(CommonException.class, () -> links.share(first.getId(), 86401));
@@ -193,7 +198,40 @@ class FileLifecycleTest {
             local.reader().write(partial, 2, 2);
             assertEquals("cd", partial.toString());
             RequestContextHolder.setTenantId(1L);
+            // 同一物理对象的两个逻辑文件可独立分享，切换平台策略后立即按新策略校验。
+            var current = platforms.selectById(rule.getPlatformId());
+            current.setAccessMode(FileAccessMode.PUBLIC);
+            settings.savePlatform(current, null);
+            assertNull(infos.publicCode(first.getId()));
+            var permanent = links.share(first.getId(), null);
+            assertNull(permanent.expireTime());
+            assertEquals(permanent.url(), links.share(first.getId(), null).url());
+            assertNotEquals(permanent.url(), links.share(copy.getId(), null).url());
+            var code = permanent.url().substring("/public/file/access/".length());
+            assertNull(links.resolvePublic("invalid"));
+            RequestContextHolder.clear();
+            var published = links.resolvePublic(code);
+            assertNotNull(published);
+            assertNull(RequestContextHolder.getTenantId());
+            var content = new ByteArrayOutputStream();
+            published.reader().write(content, 1, 3);
+            assertEquals("bcd", content.toString());
+            when(tenants.isUsable(1L)).thenReturn(false);
+            assertNull(links.resolvePublic(code));
+            when(tenants.isUsable(1L)).thenReturn(true);
+            RequestContextHolder.setTenantId(1L);
+            RequestContextHolder.setUserId(10L);
+            current = platforms.selectById(rule.getPlatformId());
+            current.setAccessMode(FileAccessMode.PRIVATE);
+            settings.savePlatform(current, null);
+            assertNull(links.resolvePublic(code));
+            assertNotNull(links.resolve(ticket));
+            current = platforms.selectById(rule.getPlatformId());
+            current.setAccessMode(FileAccessMode.PUBLIC);
+            settings.savePlatform(current, null);
+            assertNotNull(links.resolvePublic(code));
             files.deleteById(first.getId());
+            assertNull(links.resolvePublic(code));
             assertNull(links.resolve(ticket));
             var out = new ByteArrayOutputStream();
             files.download(copy.getId(), out, 1, 2);

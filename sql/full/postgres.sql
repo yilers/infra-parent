@@ -2483,7 +2483,7 @@ COMMENT ON TABLE file_platform_config IS '文件存储平台配置';
 COMMENT ON COLUMN file_platform_config.id IS '主键ID';
 COMMENT ON COLUMN file_platform_config.tenant_id IS '所属租户ID';
 COMMENT ON COLUMN file_platform_config.name IS '存储平台显示名称';
-COMMENT ON COLUMN file_platform_config.access_mode IS '文件访问方式，PRIVATE 临时授权链接，PUBLIC 公开读取（仅 S3）';
+COMMENT ON COLUMN file_platform_config.access_mode IS '文件访问方式，PRIVATE 临时授权链接，PUBLIC 公开读取';
 COMMENT ON COLUMN file_platform_config.kind IS '存储类型，LOCAL 本地存储，S3 兼容 S3 协议的对象存储（含 RustFS）';
 COMMENT ON COLUMN file_platform_config.endpoint IS '服务端访问对象存储的端点地址';
 COMMENT ON COLUMN file_platform_config.sign_endpoint IS '浏览器预签名请求使用的端点地址，留空沿用 endpoint';
@@ -2586,6 +2586,7 @@ CREATE INDEX IF NOT EXISTS idx_file_storage_platform_id ON file_storage (tenant_
 CREATE TABLE IF NOT EXISTS file_info (
     id BIGINT NOT NULL PRIMARY KEY,
     tenant_id BIGINT NOT NULL,
+    public_code VARCHAR(36),
     storage_id BIGINT NOT NULL,
     config_id BIGINT NOT NULL,
     file_name VARCHAR(255) NOT NULL,
@@ -2604,6 +2605,8 @@ CREATE TABLE IF NOT EXISTS file_info (
 COMMENT ON TABLE file_info IS '逻辑文件记录，业务系统通过文件ID关联';
 COMMENT ON COLUMN file_info.id IS '逻辑文件ID，供业务系统保存和引用';
 COMMENT ON COLUMN file_info.tenant_id IS '所属租户ID';
+COMMENT ON COLUMN file_info.public_code IS '本地文件公开访问标识，首次分享时生成，全局唯一';
+CREATE UNIQUE INDEX IF NOT EXISTS uk_file_info_public_code ON file_info (public_code);
 COMMENT ON COLUMN file_info.storage_id IS '物理文件ID，关联 file_storage.id';
 COMMENT ON COLUMN file_info.config_id IS '上传配置ID，关联 file_config.id';
 COMMENT ON COLUMN file_info.file_name IS '文件显示名称，重命名不改变存储路径';

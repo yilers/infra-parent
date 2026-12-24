@@ -29,7 +29,7 @@ public class FilePlatformConfig {
     @Schema(description = "LOCAL或S3")
     private StorageKind kind;
 
-    @Schema(description = "文件访问方式，默认私有；公开访问仅适用于已配置匿名读取的 S3 桶")
+    @Schema(description = "文件访问方式，默认私有。S3 公开访问还需配置桶的匿名读取策略")
     private FileAccessMode accessMode;
 
     @Schema(description = "服务端地址")

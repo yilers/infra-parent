@@ -241,10 +241,19 @@ GROUP BY tenant_id HAVING COUNT(*) > 1;
 
 ### 20261224 文件预览与分享
 
-已执行 20261223 文件脚本的库只需备份、停写后执行 [MySQL](20261224_file_access.mysql.sql) 或 [PostgreSQL](20261224_file_access.postgres.sql)。从 1.2.1 升级按日期依次执行两份脚本。新库只执行全量。独立宿主仅执行新增列部分。
+已执行 20261223 文件脚本的库只需备份、停写后执行 [MySQL](20261224_file_access.mysql.sql) 或 [PostgreSQL](20261224_file_access.postgres.sql)。从 1.2.1 升级依次执行 20261223_file 和 20261224_file_access。新库只执行全量。独立宿主跳过「UPM 分享权限开始」到「UPM 分享权限结束」之间的内容。
 
 存量平台默认 PRIVATE。脚本按列名和已有按钮、授权补缺，可在核对部分执行结果后重跑。重新登录后管理员可见分享操作。执行上面的菜单查询应多出一个 `file:list:share`，每个 infra 应用共 13 个文件按钮。用以下语句检查平台设置。
 
 ```sql
 SELECT id, tenant_id, access_mode FROM file_platform_config;
+```
+
+**已执行旧版 20261224_file_access 的库**，备份、停写后只需从同一脚本末尾的 `-- 本地文件公开访问` 注释开始执行至文件结束。脚本补充 `file_info.public_code` 和全局唯一索引 `uk_file_info_public_code`，更新平台访问方式的字段注释，不改变已有访问方式。可按列名和索引名补缺重跑。
+
+在数据库中核对列为可空 VARCHAR(36)、索引为单列唯一索引。历史文件首次公开分享前该列为空。以下查询应无结果。
+
+```sql
+SELECT public_code, COUNT(*) FROM file_info
+WHERE public_code IS NOT NULL GROUP BY public_code HAVING COUNT(*) > 1;
 ```

@@ -72,9 +72,6 @@ public class FileSettingsServiceImpl implements FileSettingsService {
         var accessMode = input.getAccessMode();
         if (accessMode == null && old != null) accessMode = old.getAccessMode();
         row.setAccessMode(Objects.requireNonNullElse(accessMode, FileAccessMode.PRIVATE));
-        require(
-                input.getKind() == StorageKind.S3 || row.getAccessMode() == FileAccessMode.PRIVATE,
-                "本地存储仅支持私有访问");
         if (input.getKind() == StorageKind.S3) {
             registry.validateEndpoint(input.getEndpoint());
             if (text(input.getSignEndpoint())) registry.validateEndpoint(input.getSignEndpoint());

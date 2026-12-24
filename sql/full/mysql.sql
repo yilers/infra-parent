@@ -1543,7 +1543,7 @@ CREATE TABLE IF NOT EXISTS file_platform_config (
     tenant_id BIGINT NOT NULL COMMENT '所属租户ID',
     name VARCHAR(80) NOT NULL COMMENT '存储平台显示名称',
     kind VARCHAR(16) NOT NULL COMMENT '存储类型，LOCAL 本地存储，S3 兼容 S3 协议的对象存储（含 RustFS）',
-    access_mode VARCHAR(16) NOT NULL DEFAULT 'PRIVATE' COMMENT '文件访问方式，PRIVATE 临时授权链接，PUBLIC 公开读取（仅 S3）',
+    access_mode VARCHAR(16) NOT NULL DEFAULT 'PRIVATE' COMMENT '文件访问方式，PRIVATE 临时授权链接，PUBLIC 公开读取',
     endpoint VARCHAR(512) COMMENT '服务端访问对象存储的端点地址',
     sign_endpoint VARCHAR(512) COMMENT '浏览器预签名请求使用的端点地址，留空沿用 endpoint',
     bucket VARCHAR(100) COMMENT '对象存储桶名称',
@@ -1613,6 +1613,7 @@ CREATE TABLE IF NOT EXISTS file_storage (
 CREATE TABLE IF NOT EXISTS file_info (
     id BIGINT NOT NULL PRIMARY KEY COMMENT '逻辑文件ID，供业务系统保存和引用',
     tenant_id BIGINT NOT NULL COMMENT '所属租户ID',
+    public_code VARCHAR(36) COMMENT '本地文件公开访问标识，首次分享时生成，全局唯一',
     storage_id BIGINT NOT NULL COMMENT '物理文件ID，关联 file_storage.id',
     config_id BIGINT NOT NULL COMMENT '上传配置ID，关联 file_config.id',
     file_name VARCHAR(255) NOT NULL COMMENT '文件显示名称，重命名不改变存储路径',
@@ -1627,6 +1628,7 @@ CREATE TABLE IF NOT EXISTS file_info (
     update_time DATETIME(3) NOT NULL COMMENT '最后更新时间',
     deleted INT NOT NULL DEFAULT 0 COMMENT '逻辑删除标记，1 已删除，0 未删除',
     UNIQUE (tenant_id,credential_id,request_id),
+    UNIQUE KEY uk_file_info_public_code (public_code),
     KEY idx_file_info_storage_id (tenant_id,storage_id),
     KEY idx_file_info_sha256 (tenant_id,config_id,sha256)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='逻辑文件记录，业务系统通过文件ID关联';

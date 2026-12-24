@@ -3,12 +3,13 @@ SET @file_access_ddl = IF(
     EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE()
             AND table_name='file_platform_config' AND column_name='access_mode'),
     'SELECT 1',
-    'ALTER TABLE file_platform_config ADD COLUMN access_mode VARCHAR(16) NOT NULL DEFAULT ''PRIVATE'' COMMENT ''文件访问方式，PRIVATE 临时授权链接，PUBLIC 公开读取（仅 S3）'' AFTER kind'
+    'ALTER TABLE file_platform_config ADD COLUMN access_mode VARCHAR(16) NOT NULL DEFAULT ''PRIVATE'' COMMENT ''文件访问方式，PRIVATE 临时授权链接，PUBLIC 公开读取'' AFTER kind'
 );
 PREPARE file_access_stmt FROM @file_access_ddl;
 EXECUTE file_access_stmt;
 DEALLOCATE PREPARE file_access_stmt;
 
+-- UPM 分享权限开始
 SET @file_next=(SELECT COALESCE(MAX(id),0) FROM upm_permission);
 
 INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permission_type,menu_url,menu_icon,component,permission_code,sort_number,device,operable,usable,deleted,version)
@@ -29,3 +30,29 @@ JOIN upm_application a ON a.id=p.app_id AND a.code='infra' AND a.deleted=0
 WHERE r.deleted=0 AND r.role_code IN ('platformAdmin','tenantAdmin') AND p.deleted=0 AND p.device='web'
 AND p.permission_code='file:list:share'
 AND NOT EXISTS (SELECT 1 FROM upm_role_permission x WHERE x.role_id=r.id AND x.permission_id=p.id AND x.tenant_id=r.tenant_id);
+-- UPM 分享权限结束
+
+-- 本地文件公开访问（已执行旧版脚本的库从此处开始执行至末尾）
+-- 既有文件不回填，首次复制公开链接时分配标识。
+SET @file_public_ddl = IF(
+    EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+            AND table_name = 'file_info' AND column_name = 'public_code'),
+    'SELECT 1',
+    'ALTER TABLE file_info ADD COLUMN public_code VARCHAR(36) COMMENT ''本地文件公开访问标识，首次分享时生成，全局唯一'' AFTER tenant_id'
+);
+PREPARE file_public_stmt FROM @file_public_ddl;
+EXECUTE file_public_stmt;
+DEALLOCATE PREPARE file_public_stmt;
+
+SET @file_public_ddl = IF(
+    EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
+            AND table_name = 'file_info' AND index_name = 'uk_file_info_public_code'),
+    'SELECT 1',
+    'ALTER TABLE file_info ADD UNIQUE INDEX uk_file_info_public_code (public_code)'
+);
+PREPARE file_public_stmt FROM @file_public_ddl;
+EXECUTE file_public_stmt;
+DEALLOCATE PREPARE file_public_stmt;
+
+ALTER TABLE file_platform_config MODIFY COLUMN access_mode VARCHAR(16)
+    NOT NULL DEFAULT 'PRIVATE' COMMENT '文件访问方式，PRIVATE 临时授权链接，PUBLIC 公开读取';

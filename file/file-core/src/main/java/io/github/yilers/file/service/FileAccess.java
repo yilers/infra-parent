@@ -81,8 +81,14 @@ public class FileAccess {
     }
 
     public FilePlatformConfig platform(Long id) {
-        var platform = filePlatformConfigMapper.selectById(id);
-        require(platform != null && YES.equals(platform.getUsable()), "存储平台不可用");
+        var platform = usablePlatform(id);
+        require(platform != null, "存储平台不可用");
         return platform;
+    }
+
+    /** 匿名读取时不向外区分平台不存在和已停用。 */
+    FilePlatformConfig usablePlatform(Long id) {
+        var platform = filePlatformConfigMapper.selectById(id);
+        return platform != null && YES.equals(platform.getUsable()) ? platform : null;
     }
 }

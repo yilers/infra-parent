@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 
-/** 仅接受服务端签发的临时票据，浏览器媒体元素无需携带登录令牌。 */
+/** 仅接受服务端签发的临时票据或公开标识，浏览器媒体元素无需携带登录令牌。 */
 @ConditionalOnProperty(name = "file.http.enabled", matchIfMissing = true)
 @RestController
 @RequiredArgsConstructor
@@ -31,7 +31,23 @@ public class FilePublicController {
             @RequestHeader(value = "Range", required = false) String range,
             HttpServletResponse response)
             throws IOException {
-        var local = fileLinkService.resolve(ticket);
+        write(fileLinkService.resolve(ticket), range, response);
+    }
+
+    @SaIgnore
+    @PublicTenantEndpoint
+    @GetMapping("/public/file/access/{publicCode}")
+    @Operation(summary = "通过公开链接读取本地文件")
+    public void access(
+            @PathVariable String publicCode,
+            @RequestHeader(value = "Range", required = false) String range,
+            HttpServletResponse response)
+            throws IOException {
+        write(fileLinkService.resolvePublic(publicCode), range, response);
+    }
+
+    private void write(FileLinkService.LocalFile local, String range, HttpServletResponse response)
+            throws IOException {
         if (local == null) {
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             return;

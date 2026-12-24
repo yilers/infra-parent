@@ -20,6 +20,9 @@ public interface FileLinkService {
     /** 按不透明票据读取本地内容，无效或过期返回空。 */
     LocalFile resolve(String ticket);
 
+    /** 按逻辑文件的公开标识读取，访问时重新检查租户和平台的当前策略。 */
+    LocalFile resolvePublic(String publicCode);
+
     record LocalFile(FileInfo info, Reader reader) {}
 
     @FunctionalInterface
