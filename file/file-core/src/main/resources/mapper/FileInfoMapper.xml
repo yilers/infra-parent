@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.github.yilers.file.mapper.FileInfoMapper">
+    <select id="files" resultType="io.github.yilers.file.model.FileView">
+        SELECT f.*, s.platform_id, p.name AS platform_name, p.access_mode
+        FROM file_info f
+        JOIN file_storage s ON s.id=f.storage_id AND s.tenant_id=f.tenant_id
+        JOIN file_platform_config p ON p.id=s.platform_id AND p.tenant_id=f.tenant_id AND p.deleted=0
+        WHERE f.deleted=0
+        <if test="creator != null">AND f.create_id=#{creator} AND f.credential_id IS NULL</if>
+        <if test="keyword != null and keyword != ''">AND f.file_name LIKE CONCAT('%', #{keyword}, '%')</if>
+        <if test="platformId != null">AND s.platform_id=#{platformId}</if>
+        <if test="extensions != null and !extensions.isEmpty()">
+            AND <if test="exclude">NOT</if>
+            <foreach collection="extensions" item="ext" open="(" separator=" OR " close=")">
+                LOWER(f.file_name) LIKE CONCAT('_%.', #{ext})
+            </foreach>
+        </if>
+        ORDER BY f.id DESC
+    </select>
+</mapper>

@@ -3,6 +3,7 @@ package io.github.yilers.file.entity;
 import com.baomidou.mybatisplus.annotation.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
+import io.github.yilers.file.model.FileAccessMode;
 import io.github.yilers.file.model.StorageKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -27,6 +28,9 @@ public class FilePlatformConfig {
 
     @Schema(description = "LOCAL或S3")
     private StorageKind kind;
+
+    @Schema(description = "文件访问方式，默认私有；公开访问仅适用于已配置匿名读取的 S3 桶")
+    private FileAccessMode accessMode;
 
     @Schema(description = "服务端地址")
     private String endpoint;

@@ -131,6 +131,20 @@ String response = org.springframework.web.client.RestClient.create(baseUrl)
 | POST /file/findByIds | JSON 传 `{"ids":["11","12"]}`，按首次出现顺序返回已授权的文件 |
 | POST /file/url/batch | 同上，返回 ID 对应的登录下载路径，仍需携带用户令牌 |
 | POST /file/deleteByIds | 同上，批量移除逻辑记录。任一项无权访问则整批失败 |
-| GET /file/preview/{id} | JPG、PNG、WebP、TXT 可内联查看，其他格式作为附件处理 |
+| GET /file/platform/options | 文件列表的存储平台筛选项，只返回标识和名称 |
+| GET /file/page | 支持 keyword、platformId、category 联合筛选。类型可选 IMAGE、VIDEO、AUDIO、PDF、TEXT、OTHER |
+| GET /file/detail/{id} | 需要 `file:list:list`，仅具备下载权限时额外返回 bucket 和 objectKey |
+| GET /file/preview/{id} | 需要 `file:list:download`，支持单段 Range，未列入预览类型的文件按附件返回 |
+| GET /file/previewUrl/{id} | 需要 `file:list:download`，返回短期读取链接，时长沿用文件配置的 ttlSeconds |
+| POST /file/share | 同时需要 `file:list:download` 和 `file:list:share`，返回可复制的链接 |
+| GET /public/file/{ticket} | 本地文件凭票据读取，无需登录。票据不存在或过期返回 404，支持单段 Range |
 
 批量查询、获取路径、删除每次最多传 100 个 ID。前端上传队列按单个文件并发调用，批量接口可用于业务表单一次提交多份小附件。
+
+### 复制文件链接
+
+私有平台请求体示例为 `{"id":"2135948500544430081","seconds":900}`，时长只允许 900、3600、43200、86400 秒。公开 S3 平台只传 id。文件 ID 取自文件列表，服务端按当前租户和文件归属校验。
+
+返回数据中的 `url` 若以 `/public/file/` 开头，调用方需拼接对外 API 根地址，包括代理前缀。S3 的完整 URL 要原样使用。公开地址的 `expireTime` 为空。公开平台的预览接口仍返回短期签名，便于指定响应媒体类型。
+
+持有临时地址的人可在有效期内重复读取文件，包括浏览器获取的预览地址。分享权限控制专门的分享操作和时长选择，无法阻止有下载权限的人转发内容。避免记录完整地址。逻辑删除不会立即撤销已签发的 S3 地址。

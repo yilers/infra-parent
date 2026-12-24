@@ -64,29 +64,7 @@ public class FileServiceImpl implements FileService {
     public void download(Long id, OutputStream output, long offset, long length) {
         var info = findById(id);
         require(offset >= 0 && length > 0 && length <= info.getFileSize() - offset, "下载范围不正确");
-        var target = object(info);
-        target.client()
-                .download(target.info())
-                .inputStream(
-                        in -> {
-                            try {
-                                in.skipNBytes(offset);
-                                byte[] buffer = new byte[64 * 1024];
-                                long remaining = length;
-                                while (remaining > 0) {
-                                    int read =
-                                            in.read(
-                                                    buffer,
-                                                    0,
-                                                    (int) Math.min(remaining, buffer.length));
-                                    if (read < 0) throw new EOFException("文件内容不完整");
-                                    output.write(buffer, 0, read);
-                                    remaining -= read;
-                                }
-                            } catch (IOException e) {
-                                throw new UncheckedIOException(e);
-                            }
-                        });
+        object(info).read(output, offset, length);
     }
 
     private static String extension(String name) {

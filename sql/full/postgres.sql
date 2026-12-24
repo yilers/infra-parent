@@ -2465,6 +2465,7 @@ CREATE TABLE IF NOT EXISTS file_platform_config (
     tenant_id BIGINT NOT NULL,
     name VARCHAR(80) NOT NULL,
     kind VARCHAR(16) NOT NULL,
+    access_mode VARCHAR(16) NOT NULL DEFAULT 'PRIVATE',
     endpoint VARCHAR(512),
     sign_endpoint VARCHAR(512),
     bucket VARCHAR(100),
@@ -2482,6 +2483,7 @@ COMMENT ON TABLE file_platform_config IS '文件存储平台配置';
 COMMENT ON COLUMN file_platform_config.id IS '主键ID';
 COMMENT ON COLUMN file_platform_config.tenant_id IS '所属租户ID';
 COMMENT ON COLUMN file_platform_config.name IS '存储平台显示名称';
+COMMENT ON COLUMN file_platform_config.access_mode IS '文件访问方式，PRIVATE 临时授权链接，PUBLIC 公开读取（仅 S3）';
 COMMENT ON COLUMN file_platform_config.kind IS '存储类型，LOCAL 本地存储，S3 兼容 S3 协议的对象存储（含 RustFS）';
 COMMENT ON COLUMN file_platform_config.endpoint IS '服务端访问对象存储的端点地址';
 COMMENT ON COLUMN file_platform_config.sign_endpoint IS '浏览器预签名请求使用的端点地址，留空沿用 endpoint';
@@ -2753,6 +2755,12 @@ INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permis
 SELECT (SELECT COALESCE(MAX(id),0) FROM upm_permission)+ROW_NUMBER() OVER (ORDER BY a.tenant_id,a.id),p.id,a.id,a.tenant_id,'管理租户文件',2,'','','','file:list:manage',5,'web',1,1,0,1
 FROM upm_application a JOIN upm_permission p ON p.app_id=a.id AND p.tenant_id=a.tenant_id AND p.deleted=0 AND p.device='web' AND p.component='file/list/index'
 WHERE a.code='infra' AND a.deleted=0 AND NOT EXISTS (SELECT 1 FROM upm_permission x WHERE x.app_id=a.id AND x.tenant_id=a.tenant_id AND x.device='web' AND x.deleted=0 AND x.permission_code='file:list:manage');
+
+INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permission_type,menu_url,menu_icon,component,permission_code,sort_number,device,operable,usable,deleted,version)
+SELECT (SELECT COALESCE(MAX(id),0) FROM upm_permission)+ROW_NUMBER() OVER (ORDER BY a.tenant_id,a.id),p.id,a.id,a.tenant_id,'分享文件链接',2,'','','','file:list:share',6,'web',1,1,0,1
+FROM upm_application a JOIN upm_permission p ON p.app_id=a.id AND p.tenant_id=a.tenant_id AND p.deleted=0 AND p.device='web' AND p.component='file/list/index'
+WHERE a.code='infra' AND a.deleted=0 AND NOT EXISTS (SELECT 1 FROM upm_permission x WHERE x.app_id=a.id AND x.tenant_id=a.tenant_id AND x.device='web' AND x.deleted=0 AND x.permission_code='file:list:share');
+
 
 INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permission_type,menu_url,menu_icon,component,permission_code,sort_number,device,operable,usable,deleted,version)
 SELECT (SELECT COALESCE(MAX(id),0) FROM upm_permission)+ROW_NUMBER() OVER (ORDER BY a.tenant_id,a.id),p.id,a.id,a.tenant_id,'上传任务',1,'task','lucide:cloud-upload','file/task/index','file:task:list',4,'web',1,1,0,1

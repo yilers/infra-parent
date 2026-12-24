@@ -1,16 +1,19 @@
 package io.github.yilers.file;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import com.baomidou.mybatisplus.core.*;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.*;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import io.github.yilers.file.entity.*;
 import io.github.yilers.file.mapper.*;
+import io.github.yilers.file.model.FileAccessMode;
+import io.github.yilers.file.model.FileCategory;
 import io.github.yilers.file.model.StorageKind;
 import io.github.yilers.file.model.Upload.*;
-import io.github.yilers.file.model.Upload.Channel;
 import io.github.yilers.file.service.*;
 import io.github.yilers.file.storage.*;
 import io.github.yilers.web.context.RequestContextHolder;
@@ -24,6 +27,9 @@ import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
 import java.io.*;
 import java.nio.file.*;
@@ -40,6 +46,9 @@ class FileLifecycleTest {
         try (var connection = data.getConnection();
                 var statement = connection.createStatement()) {
             var sql = Files.readString(path).split("INSERT INTO upm_permission")[0];
+            sql +=
+                    Files.readString(path.resolveSibling("20261224_file_access.postgres.sql"))
+                            .split("INSERT INTO upm_permission")[0];
             statement.execute(sql.replaceAll("(?m)^CREATE UNIQUE INDEX .*WHERE .*;$", ""));
         }
         var config =
@@ -55,7 +64,12 @@ class FileLifecycleTest {
         interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
         config.addInterceptor(interceptor);
         config.addMappers("io.github.yilers.file.mapper");
-        for (String name : List.of("FileTaskMapper", "FileStorageMapper", "FileCleanupMapper")) {
+        for (String name :
+                List.of(
+                        "FileInfoMapper",
+                        "FileTaskMapper",
+                        "FileStorageMapper",
+                        "FileCleanupMapper")) {
             String resource = "mapper/" + name + ".xml";
             try (var xml = getClass().getClassLoader().getResourceAsStream(resource)) {
                 new XMLMapperBuilder(xml, config, resource, config.getSqlFragments()).parse();
@@ -132,7 +146,55 @@ class FileLifecycleTest {
                     files.findByIds(List.of(copy.getId(), first.getId())).stream()
                             .map(FileInfo::getId)
                             .toList());
+            var filtered =
+                    infos.files(
+                            new Page<>(1, 20),
+                            10L,
+                            "a.",
+                            rule.getPlatformId(),
+                            FileCategory.TEXT.extensions(),
+                            false);
+            assertEquals(1, filtered.getTotal());
+            assertEquals(FileAccessMode.PRIVATE, filtered.getRecords().getFirst().getAccessMode());
+            assertEquals(
+                    0, infos.files(new Page<>(1, 20), 11L, null, null, null, false).getTotal());
+            var beans = new DefaultListableBeanFactory();
+            var redis = mock(StringRedisTemplate.class);
+            ValueOperations<String, String> values = mock(ValueOperations.class);
+            when(redis.opsForValue()).thenReturn(values);
+            beans.registerSingleton("redis", redis);
+            var links =
+                    new FileLinkServiceImpl(
+                            files,
+                            access,
+                            storage,
+                            infos,
+                            configs,
+                            registry,
+                            beans.getBeanProvider(StringRedisTemplate.class),
+                            beans.getBeanProvider(FileUserProvider.class));
+            assertNull(links.detail(first.getId(), false).getObjectKey());
+            assertEquals(key, links.detail(first.getId(), true).getObjectKey());
+            assertThrows(CommonException.class, () -> links.share(first.getId(), 86401));
+            var link = links.share(first.getId(), 900);
+            var ticket = link.url().substring(link.url().lastIndexOf('/') + 1);
+            verify(values)
+                    .set(
+                            "file:read:" + ticket,
+                            "1:" + first.getId(),
+                            java.time.Duration.ofMinutes(15));
+            assertNull(links.resolve(ticket));
+            when(values.get("file:read:" + ticket)).thenReturn("1:" + first.getId());
+            RequestContextHolder.setTenantId(2L);
+            var local = links.resolve(ticket);
+            assertEquals(2L, RequestContextHolder.getTenantId());
+            assertNotNull(local);
+            var partial = new ByteArrayOutputStream();
+            local.reader().write(partial, 2, 2);
+            assertEquals("cd", partial.toString());
+            RequestContextHolder.setTenantId(1L);
             files.deleteById(first.getId());
+            assertNull(links.resolve(ticket));
             var out = new ByteArrayOutputStream();
             files.download(copy.getId(), out, 1, 2);
             assertEquals("bc", out.toString());

@@ -1,5 +1,8 @@
 package io.github.yilers.file.controller;
 
+import io.github.yilers.file.entity.FileInfo;
+import io.github.yilers.file.model.FileCategory;
+import io.github.yilers.file.service.FileLinkService;
 import io.github.yilers.file.service.FileService;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,7 +29,21 @@ final class FileDownload {
             HttpServletResponse response,
             boolean preview)
             throws IOException {
-        var file = service.findById(id);
+        write(
+                service.findById(id),
+                (out, offset, size) -> service.download(id, out, offset, size),
+                range,
+                response,
+                preview);
+    }
+
+    static void write(
+            FileInfo file,
+            FileLinkService.Reader reader,
+            String range,
+            HttpServletResponse response,
+            boolean preview)
+            throws IOException {
         long size = file.getFileSize(), offset = 0, length = size;
         response.setHeader("Accept-Ranges", "bytes");
         response.setHeader("X-Content-Type-Options", "nosniff");
@@ -48,21 +65,14 @@ final class FileDownload {
                 return;
             }
         }
-        var filename = file.getFileName();
-        String suffix =
-                filename.substring(filename.lastIndexOf('.') + 1)
-                        .toLowerCase(java.util.Locale.ROOT);
-        String type =
-                preview
-                        ? switch (suffix) {
-                            case "jpg", "jpeg" -> "image/jpeg";
-                            case "png" -> "image/png";
-                            case "webp" -> "image/webp";
-                            case "txt" -> "text/plain;charset=UTF-8";
-                            default -> null;
-                        }
-                        : null;
-        response.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
+        String type = preview ? FileCategory.contentType(file.getFileName()) : null;
+        if ("text/plain".equals(type)) type = "text/plain;charset=UTF-8";
+        response.setHeader("Referrer-Policy", "no-referrer");
+        response.setHeader(
+                "Content-Security-Policy",
+                "application/pdf".equals(type)
+                        ? "default-src 'none'"
+                        : "sandbox; default-src 'none'");
         response.setContentType(type == null ? "application/octet-stream" : type);
         response.setHeader(
                 "Content-Disposition",
@@ -71,6 +81,6 @@ final class FileDownload {
                         .build()
                         .toString());
         response.setContentLengthLong(length);
-        service.download(id, response.getOutputStream(), offset, length);
+        reader.write(response.getOutputStream(), offset, length);
     }
 }

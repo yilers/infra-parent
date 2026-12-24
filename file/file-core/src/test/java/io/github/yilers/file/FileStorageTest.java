@@ -77,6 +77,9 @@ class FileStorageTest {
                     target.sign(HttpMethod.PUT, null, 300)
                             .url()
                             .startsWith("https://objects.example.org/test-bucket/1/object?"));
+            String preview = target.preview("image/png", 900).url();
+            assertTrue(preview.contains("response-content-type=image%2Fpng"), preview);
+            assertTrue(preview.contains("response-content-disposition=inline"));
             assertTrue(target.sign(HttpMethod.PUT, 2, 300).url().contains("partNumber=2"));
             assertThrows(CommonException.class, () -> registry.validateEndpoint("http://other"));
         } finally {

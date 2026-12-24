@@ -1543,6 +1543,7 @@ CREATE TABLE IF NOT EXISTS file_platform_config (
     tenant_id BIGINT NOT NULL COMMENT '所属租户ID',
     name VARCHAR(80) NOT NULL COMMENT '存储平台显示名称',
     kind VARCHAR(16) NOT NULL COMMENT '存储类型，LOCAL 本地存储，S3 兼容 S3 协议的对象存储（含 RustFS）',
+    access_mode VARCHAR(16) NOT NULL DEFAULT 'PRIVATE' COMMENT '文件访问方式，PRIVATE 临时授权链接，PUBLIC 公开读取（仅 S3）',
     endpoint VARCHAR(512) COMMENT '服务端访问对象存储的端点地址',
     sign_endpoint VARCHAR(512) COMMENT '浏览器预签名请求使用的端点地址，留空沿用 endpoint',
     bucket VARCHAR(100) COMMENT '对象存储桶名称',
@@ -1765,6 +1766,14 @@ INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permis
 SELECT (@file_next:=@file_next+1),p.id,a.id,a.tenant_id,'管理租户文件',2,'','','','file:list:manage',5,'web',1,1,0,1
 FROM upm_application a JOIN upm_permission p ON p.app_id=a.id AND p.tenant_id=a.tenant_id AND p.deleted=0 AND p.device='web' AND p.component='file/list/index'
 WHERE a.code='infra' AND a.deleted=0 AND NOT EXISTS (SELECT 1 FROM upm_permission x WHERE x.app_id=a.id AND x.tenant_id=a.tenant_id AND x.device='web' AND x.deleted=0 AND x.permission_code='file:list:manage');
+
+SET @file_next=(SELECT COALESCE(MAX(id),0) FROM upm_permission);
+
+INSERT INTO upm_permission (id,parent_id,app_id,tenant_id,permission_name,permission_type,menu_url,menu_icon,component,permission_code,sort_number,device,operable,usable,deleted,version)
+SELECT (@file_next:=@file_next+1),p.id,a.id,a.tenant_id,'分享文件链接',2,'','','','file:list:share',6,'web',1,1,0,1
+FROM upm_application a JOIN upm_permission p ON p.app_id=a.id AND p.tenant_id=a.tenant_id AND p.deleted=0 AND p.device='web' AND p.component='file/list/index'
+WHERE a.code='infra' AND a.deleted=0 AND NOT EXISTS (SELECT 1 FROM upm_permission x WHERE x.app_id=a.id AND x.tenant_id=a.tenant_id AND x.device='web' AND x.deleted=0 AND x.permission_code='file:list:share');
+
 
 SET @file_next=(SELECT COALESCE(MAX(id),0) FROM upm_permission);
 

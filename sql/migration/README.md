@@ -238,3 +238,13 @@ GROUP BY tenant_id HAVING COUNT(*) > 1;
 ```
 
 每个 infra 应用预期 1 个目录、4 个页面、12 个按钮。第二个查询应返回空结果。
+
+### 20261224 文件预览与分享
+
+已执行 20261223 文件脚本的库只需备份、停写后执行 [MySQL](20261224_file_access.mysql.sql) 或 [PostgreSQL](20261224_file_access.postgres.sql)。从 1.2.1 升级按日期依次执行两份脚本。新库只执行全量。独立宿主仅执行新增列部分。
+
+存量平台默认 PRIVATE。脚本按列名和已有按钮、授权补缺，可在核对部分执行结果后重跑。重新登录后管理员可见分享操作。执行上面的菜单查询应多出一个 `file:list:share`，每个 infra 应用共 13 个文件按钮。用以下语句检查平台设置。
+
+```sql
+SELECT id, tenant_id, access_mode FROM file_platform_config;
+```

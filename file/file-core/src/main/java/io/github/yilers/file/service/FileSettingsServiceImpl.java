@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import io.github.yilers.auth.api.ApiCredentialProvider;
 import io.github.yilers.file.entity.*;
 import io.github.yilers.file.mapper.*;
+import io.github.yilers.file.model.FileAccessMode;
 import io.github.yilers.file.model.StorageKind;
 import io.github.yilers.file.model.Upload.Channel;
 import io.github.yilers.file.model.Upload.Mode;
@@ -67,6 +68,13 @@ public class FileSettingsServiceImpl implements FileSettingsService {
                             && old.getKind() == input.getKind(),
                     "平台已变更或类型不可修改");
         require(input.getKind() != null, "未知存储平台");
+        // 兼容旧客户端，编辑时未提交访问方式则沿用原值。
+        var accessMode = input.getAccessMode();
+        if (accessMode == null && old != null) accessMode = old.getAccessMode();
+        row.setAccessMode(Objects.requireNonNullElse(accessMode, FileAccessMode.PRIVATE));
+        require(
+                input.getKind() == StorageKind.S3 || row.getAccessMode() == FileAccessMode.PRIVATE,
+                "本地存储仅支持私有访问");
         if (input.getKind() == StorageKind.S3) {
             registry.validateEndpoint(input.getEndpoint());
             if (text(input.getSignEndpoint())) registry.validateEndpoint(input.getSignEndpoint());

@@ -3,9 +3,12 @@ package io.github.yilers.file.controller;
 import static io.github.yilers.file.service.FileAccess.require;
 
 import cn.dev33.satoken.annotation.*;
+import cn.dev33.satoken.stp.StpUtil;
 
 import io.github.yilers.core.util.Result;
 import io.github.yilers.file.entity.*;
+import io.github.yilers.file.model.FileLink;
+import io.github.yilers.file.model.FileView;
 import io.github.yilers.file.model.Upload.*;
 import io.github.yilers.file.service.*;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +34,7 @@ import java.util.List;
 public class FileController {
     private final FileUploadService fileUploadService;
     private final FileService fileService;
+    private final FileLinkService fileLinkService;
 
     public record Reference(Long id) {}
 
@@ -198,8 +202,37 @@ public class FileController {
 
     @GetMapping("/preview/{id}")
     @SaCheckPermission("file:list:download")
-    @Operation(summary = "预览图片或纯文本，其他格式按附件下载")
-    public void preview(@PathVariable Long id, HttpServletResponse response) throws IOException {
-        FileDownload.write(fileService, id, null, response, true);
+    @Operation(summary = "在线预览，支持单段 Range，其他格式按附件下载")
+    public void preview(
+            @PathVariable Long id,
+            @RequestHeader(value = "Range", required = false) String range,
+            HttpServletResponse response)
+            throws IOException {
+        FileDownload.write(fileService, id, range, response, true);
+    }
+
+    @GetMapping("/detail/{id}")
+    @SaCheckPermission("file:list:list")
+    @Operation(summary = "文件详情，下载授权用户可查看对象路径")
+    public Result<FileView> detail(@PathVariable Long id) {
+        return Result.ok(fileLinkService.detail(id, StpUtil.hasPermission("file:list:download")));
+    }
+
+    @GetMapping("/previewUrl/{id}")
+    @SaCheckPermission("file:list:download")
+    @Operation(summary = "生成短期预览链接")
+    public Result<FileLink> previewUrl(@PathVariable Long id, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        return Result.ok(fileLinkService.preview(id));
+    }
+
+    public record Share(Long id, Integer seconds) {}
+
+    @PostMapping("/share")
+    @SaCheckPermission({"file:list:download", "file:list:share"})
+    @Operation(summary = "生成公开链接或限时分享链接，私有文件允许 900、3600、43200、86400 秒")
+    public Result<FileLink> share(@RequestBody Share input, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        return Result.ok(fileLinkService.share(input.id(), input.seconds()));
     }
 }

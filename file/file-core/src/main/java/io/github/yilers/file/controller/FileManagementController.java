@@ -12,6 +12,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.github.yilers.core.util.Result;
 import io.github.yilers.file.entity.*;
 import io.github.yilers.file.mapper.*;
+import io.github.yilers.file.model.FileCategory;
+import io.github.yilers.file.model.FileView;
 import io.github.yilers.file.model.Upload.Channel;
 import io.github.yilers.file.service.*;
 import io.github.yilers.file.storage.StorageRegistry;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /** 管理端配置和分页查询。普通上传者只能看到可选配置，不返回平台连接信息。 */
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
@@ -168,26 +171,50 @@ public class FileManagementController {
         require(user() != null && current > 0 && size >= 1 && size <= 100, "分页参数无效");
     }
 
+    /** 文件列表筛选仅提供平台编号和名称，不下发接入配置。 */
+    public record PlatformOption(Long id, String name) {}
+
+    @GetMapping("/platform/options")
+    @SaCheckPermission("file:list:list")
+    public Result<List<PlatformOption>> platformOptions() {
+        tenant();
+        return Result.ok(
+                filePlatformConfigMapper
+                        .selectList(
+                                Wrappers.<FilePlatformConfig>lambdaQuery()
+                                        .select(
+                                                FilePlatformConfig::getId,
+                                                FilePlatformConfig::getName)
+                                        .orderByDesc(FilePlatformConfig::getId))
+                        .stream()
+                        .map(p -> new PlatformOption(p.getId(), p.getName()))
+                        .toList());
+    }
+
     @GetMapping("/page")
     @SaCheckPermission("file:list:list")
-    public Result<Page<FileInfo>> files(
+    public Result<Page<FileView>> files(
             @RequestParam(defaultValue = "1") int current,
             @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) Long platformId,
+            @RequestParam(required = false) FileCategory category,
             @RequestParam(required = false) String keyword) {
         page(current, size);
+        boolean other = category == FileCategory.OTHER;
+        Set<String> extensions =
+                other
+                        ? Arrays.stream(FileCategory.values())
+                                .flatMap(c -> c.extensions().stream())
+                                .collect(Collectors.toSet())
+                        : category == null ? Set.of() : category.extensions();
         return Result.ok(
-                fileInfoMapper.selectPage(
-                        new Page<FileInfo>(current, size),
-                        Wrappers.<FileInfo>lambdaQuery()
-                                .eq(
-                                        !StpUtil.hasPermission("file:list:manage"),
-                                        FileInfo::getCreateId,
-                                        user())
-                                .like(
-                                        keyword != null && !keyword.isBlank(),
-                                        FileInfo::getFileName,
-                                        keyword)
-                                .orderByDesc(FileInfo::getId)));
+                fileInfoMapper.files(
+                        new Page<>(current, size),
+                        StpUtil.hasPermission("file:list:manage") ? null : user(),
+                        keyword,
+                        platformId,
+                        extensions,
+                        other));
     }
 
     @GetMapping("/task/page")

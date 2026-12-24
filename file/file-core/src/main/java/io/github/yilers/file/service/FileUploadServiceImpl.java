@@ -9,6 +9,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import io.github.yilers.file.entity.*;
 import io.github.yilers.file.mapper.*;
+import io.github.yilers.file.model.FileCategory;
 import io.github.yilers.file.model.Upload;
 import io.github.yilers.file.model.Upload.*;
 import io.github.yilers.file.storage.*;
@@ -36,6 +37,12 @@ public class FileUploadServiceImpl implements FileUploadService {
     private final FileStorageMapper fileStorageMapper;
     private final FileTaskMapper fileTaskMapper;
     private final FilePartMapper filePartMapper;
+
+    /** 仅写入允许浏览器预览的媒体类型，未识别的文件保持二进制下载。 */
+    private static String contentType(String name) {
+        return Objects.requireNonNullElse(
+                FileCategory.contentType(name), "application/octet-stream");
+    }
 
     private static String key(FileConfig config, String fileName) {
         String prefix = UploadRules.normalizePrefix(config.getPrefix());
@@ -186,7 +193,7 @@ public class FileUploadServiceImpl implements FileUploadService {
                             .setSaveFilename(target.info().getFilename())
                             .setOriginalFilename(input.fileName())
                             .setSize(input.size())
-                            .setContentType(target.info().getContentType())
+                            .setContentType(contentType(input.fileName()))
                             .init();
             task.setUploadId(remote.getUploadId());
             StorageRollback.register(() -> target.client().abortMultipartUpload(remote).abort());
@@ -236,7 +243,7 @@ public class FileUploadServiceImpl implements FileUploadService {
                 .of(
                         new DigestInputStream(content, digest),
                         metadata.fileName(),
-                        target.info().getContentType(),
+                        contentType(metadata.fileName()),
                         size)
                 .setPath(target.info().getPath())
                 .setSaveFilename(target.info().getFilename())
