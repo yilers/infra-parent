@@ -11,13 +11,13 @@ import io.github.yilers.upm.request.UserBatchAddRequest;
 import io.github.yilers.upm.request.UserPageRequest;
 import io.github.yilers.upm.request.UserProfileUpdateRequest;
 import io.github.yilers.upm.request.UserRequest;
+import io.github.yilers.upm.request.UserStatusRequest;
 import io.github.yilers.upm.request.UserUpdatePwdRequest;
 import io.github.yilers.upm.response.UserBatchAddResponse;
 import io.github.yilers.upm.response.UserInfoResponse;
 import io.github.yilers.upm.response.UserManagementResponse;
 import cn.hutool.v7.extra.spring.cglib.CglibUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import io.github.yilers.api.base.BaseOperateRequest;
 import io.github.yilers.api.base.BasePageRequest;
 import io.github.yilers.web.log.SysLog;
 import io.github.yilers.web.i18n.LocalizedTextResolver;
@@ -90,10 +90,10 @@ public class UserController {
     }
 
     @PostMapping("/usable")
-    @Operation(summary = "切换用户可用状态")
-    @SysLog(module = "用户模块", value = "切换可用状态")
+    @Operation(summary = "设置用户状态")
+    @SysLog(module = "用户模块", value = "设置用户状态")
     @SaCheckPermission("system:user:edit")
-    public Result<?> usable(@Validated @RequestBody BaseOperateRequest dto) {
+    public Result<?> usable(@Validated @RequestBody UserStatusRequest dto) {
         userHandler.usable(dto);
         return Result.ok();
     }

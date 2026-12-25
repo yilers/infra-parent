@@ -1,6 +1,7 @@
 package io.github.yilers.upm.request;
 
 import io.github.yilers.core.constant.CommonConst;
+import io.github.yilers.upm.enums.UserDisableTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -34,4 +35,6 @@ public class UserPageRequest {
 
     @Schema(description = "是否查看平台用户 1-是 0-否", hidden = true)
     private Integer lookPlatformUser = CommonConst.NO;
+    @Schema(description = "停用类型 1-停用 2-离职 3-封禁")
+    private UserDisableTypeEnum disableType;
 }

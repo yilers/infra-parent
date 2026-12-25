@@ -57,3 +57,12 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 - [SSO 业务前端接入](SSO_CLIENT_FRONTEND.md)
 - [双因素认证与恢复码](MFA.md)
 - [第三方登录与绑定](THIRD_AUTH.md)
+
+### 用户状态
+
+用户管理 → 更多 → 修改状态，沿用 `system:user:edit` 权限及部门范围。不可操作自己的账号、受保护账号。停用仍在任的主管或副主管前先调整部门任职。
+
+- `usable=1` 为正常。恢复正常会清空分类和原因，保留用户备注 `remark`。
+- `usable=0` 禁止登录，`disableType` 为 1 停用、2 离职、3 封禁。封禁必须填写 `disableReason`，最多 500 个字符。可以直接变更停用分类。
+- `POST /user/usable` 改为设置目标状态，例如 `{"id":"123","version":3,"usable":0,"disableType":2}`。版本冲突需要刷新列表。旧客户端只传 ID 的请求将被拒绝。普通新增默认启用，资料编辑不更改状态。
+- 分页查询正常账号传 `data.usable=1`，按停用类型查询传 `data.disableType`。状态与密码错误触发的临时登录锁定独立。

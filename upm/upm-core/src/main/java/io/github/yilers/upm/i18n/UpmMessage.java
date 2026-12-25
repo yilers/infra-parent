@@ -29,6 +29,8 @@ public enum UpmMessage implements MessageCode {
     USER_NOT_OPERABLE("upm.user.not-operable", "数据不可操作"),
     USER_CANNOT_OPERATE_SELF("upm.user.cannot-operate-self", "不能操作自己"),
     USER_CANNOT_DELETE_SELF("upm.user.cannot-delete-self", "不能删除自己"),
+    USER_DISABLE_TYPE_REQUIRED("upm.user.disable-type-required", "请选择停用类型"),
+    USER_BAN_REASON_REQUIRED("upm.user.ban-reason-required", "请填写封禁原因"),
     USER_DEPT_LEADER("upm.user.dept-leader", "该用户仍担任部门主管，请先调整部门主管"),
     USER_OLD_PASSWORD_INCORRECT("upm.user.old-password-incorrect", "旧密码错误"),
     USER_PASSWORD_UPDATE_FAILED("upm.user.password-update-failed", "修改密码失败 刷新重试"),

@@ -9,6 +9,7 @@ import cn.hutool.v7.extra.spring.cglib.CglibUtil;
 import com.alicp.jetcache.anno.CacheInvalidate;
 import com.baomidou.mybatisplus.core.plugins.IgnoreStrategy;
 import com.baomidou.mybatisplus.core.plugins.InterceptorIgnoreHelper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.github.yilers.api.permission.field.FieldOperation;
 import io.github.yilers.core.constant.CommonConst;
@@ -16,10 +17,12 @@ import io.github.yilers.core.enums.UserTypeEnum;
 import io.github.yilers.upm.entity.Permission;
 import io.github.yilers.upm.entity.Role;
 import io.github.yilers.upm.entity.User;
+import io.github.yilers.upm.enums.UserDisableTypeEnum;
 import io.github.yilers.upm.i18n.UpmMessage;
 import io.github.yilers.upm.request.UserPageRequest;
 import io.github.yilers.upm.request.UserProfileUpdateRequest;
 import io.github.yilers.upm.request.UserRequest;
+import io.github.yilers.upm.request.UserStatusRequest;
 import io.github.yilers.upm.request.UserUpdatePwdRequest;
 import io.github.yilers.upm.response.UserInfoResponse;
 import io.github.yilers.upm.response.DeptLeaderResponse;
@@ -27,7 +30,6 @@ import io.github.yilers.upm.service.RolePermissionService;
 import io.github.yilers.upm.service.DeptLeaderService;
 import io.github.yilers.upm.service.UserRoleService;
 import io.github.yilers.upm.service.UserService;
-import io.github.yilers.api.base.BaseOperateRequest;
 import io.github.yilers.api.base.BasePageRequest;
 import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.web.i18n.CommonMessage;
@@ -39,7 +41,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -143,6 +144,7 @@ public class UserHandler {
         String pwd = BCrypt.hashpw(password);
         addUser.setPassword(pwd);
         addUser.setExpand(UserExpandHelper.setInitPwd(addUser.getExpand(), true));
+        addUser.setUsable(CommonConst.YES);
         addUser.setVersion(1);
         boolean save = userService.save(addUser);
         if (save) {
@@ -192,7 +194,7 @@ public class UserHandler {
         boolean clearPhone = phoneSubmitted && request.getPhone() == null;
         boolean clearEmail = emailSubmitted && request.getEmail() == null;
         boolean b = clearPhone || clearEmail
-                ? userService.update(oldUser, com.baomidou.mybatisplus.core.toolkit.Wrappers.<User>lambdaUpdate()
+                ? userService.update(oldUser, Wrappers.<User>lambdaUpdate()
                         .eq(User::getId, id).set(clearPhone, User::getPhone, null).set(clearEmail, User::getEmail, null))
                 : userService.updateById(oldUser);
         if (!b) {
@@ -207,9 +209,12 @@ public class UserHandler {
     @Transactional(rollbackFor = Exception.class)
     @CacheInvalidate(name = CommonConst.USER_CACHE_NAME, key = "#dto.id")
     @CacheInvalidate(name = CommonConst.USER_CURRENT_INFO_CACHE_NAME, key = "#dto.id")
-    public void usable(BaseOperateRequest dto) {
+    public void usable(UserStatusRequest dto) {
         Long id = dto.getId();
         User user = userService.getById(id);
+        if (user == null) {
+            throw new CommonException(UpmMessage.USER_NOT_FOUND);
+        }
         if (CommonConst.NO.equals(user.getOperable())) {
             throw new CommonException(UpmMessage.USER_NOT_OPERABLE);
         }
@@ -217,18 +222,33 @@ public class UserHandler {
         if (id.equals(StpUtil.getLoginIdAsLong())) {
             throw new CommonException(UpmMessage.USER_CANNOT_OPERATE_SELF);
         }
-        boolean disable = CommonConst.YES.equals(user.getUsable());
-        if (disable && !deptLeaderService.findCurrentByUserIds(List.of(id)).isEmpty()) {
-            throw new CommonException(UpmMessage.USER_DEPT_LEADER);
-        }
-        // 切换可用状态
-        user.setUsable(disable ? CommonConst.NO : CommonConst.YES);
-        user.setUpdateTime(LocalDateTime.now());
-        if (!userService.updateById(user)) {
+        if (!Objects.equals(dto.getVersion(), user.getVersion())) {
             throw new CommonException(CommonMessage.UPDATE_CONFLICT);
         }
-        // 只有状态更新成功后才让被停用用户下线。
-        if (disable) {
+        boolean disable = CommonConst.NO.equals(dto.getUsable());
+        UserDisableTypeEnum type = disable ? dto.getDisableType() : null;
+        String reason = disable && StrUtil.isNotBlank(dto.getDisableReason()) ? dto.getDisableReason().strip() : null;
+        if (disable && type == null) {
+            throw new CommonException(UpmMessage.USER_DISABLE_TYPE_REQUIRED);
+        }
+        if (type == UserDisableTypeEnum.BANNED && reason == null) {
+            throw new CommonException(UpmMessage.USER_BAN_REASON_REQUIRED);
+        }
+        boolean becomingDisabled = disable && CommonConst.YES.equals(user.getUsable());
+        if (becomingDisabled && !deptLeaderService.findCurrentByUserIds(List.of(id)).isEmpty()) {
+            throw new CommonException(UpmMessage.USER_DEPT_LEADER);
+        }
+        // 用局部实体触发乐观锁和更新时间填充，显式写入 null 清除旧原因，不影响管理备注。
+        User patch = new User();
+        patch.setVersion(dto.getVersion());
+        patch.setUsable(dto.getUsable());
+        if (!userService.update(patch, Wrappers.<User>lambdaUpdate()
+                .eq(User::getId, id)
+                .set(User::getDisableType, type == null ? null : type.getCode())
+                .set(User::getDisableReason, reason))) {
+            throw new CommonException(CommonMessage.UPDATE_CONFLICT);
+        }
+        if (becomingDisabled) {
             authHandler.logout(id);
         }
     }

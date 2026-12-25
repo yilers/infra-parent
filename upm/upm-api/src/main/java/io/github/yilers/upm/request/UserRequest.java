@@ -5,6 +5,8 @@ import io.github.yilers.api.permission.field.FieldPermission;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import jakarta.validation.groups.Default;
 import lombok.Data;
 
 import java.util.List;
@@ -42,8 +44,9 @@ public class UserRequest {
     @FieldPermission(resource = "system:user", resourceName = "用户资料", field = "phone", fieldName = "手机号")
     private String phone;
 
-    @Schema(description = "可用状态 1-可用 0-禁用")
-    private Integer usable;
+    @Size(max = 500, groups = {Default.class, Update.class})
+    @Schema(description = "管理备注")
+    private String remark;
 
     @Schema(description = "角色id列表")
     private List<Long> roleIdList;

@@ -257,3 +257,11 @@ SELECT id, tenant_id, access_mode FROM file_platform_config;
 SELECT public_code, COUNT(*) FROM file_info
 WHERE public_code IS NOT NULL GROUP BY public_code HAVING COUNT(*) > 1;
 ```
+
+## 用户状态分类
+
+升级前停止写入并备份，按数据库选择 [MySQL](20261225_user_status.mysql.sql) 或 [PostgreSQL](20261225_user_status.postgres.sql)。脚本可重跑，已存在的列会跳过，历史不可用用户统一补为停用。核对三个新增字段及下列查询结果（应为零），再同步部署前后端。
+
+```sql
+SELECT COUNT(*) FROM upm_user WHERE usable = 0 AND disable_type IS NULL;
+```

@@ -46,6 +46,7 @@
             EXISTS (SELECT 1 FROM upm_user_mfa m WHERE m.tenant_id = u.tenant_id AND m.user_id = u.id) AS mfa_bound,
             u.id, u.user_type, u.account, u.nickname, u.dept_id, u.position_id, u.tenant_id,
             u.name, u.gender, u.id_card, u.email, u.phone, u.photo, u.operable, d.dept_code, u.version,
+            u.disable_type, u.disable_reason, u.remark,
             d.dept_name, p.position_code, p.position_name, u.usable, u.create_time ,u.update_time
         FROM upm_user u
         LEFT JOIN upm_dept d ON u.dept_id = d.id
@@ -68,6 +69,9 @@
             </if>
             <if test="request.data.nickname != null and request.data.nickname != '' ">
                 AND u.nickname LIKE concat('%', #{request.data.nickname}, '%')
+            </if>
+            <if test="request.data.disableType != null">
+                AND u.usable = 0 AND u.disable_type = #{request.data.disableType.code}
             </if>
             <if test="request.data.usable != null ">
                 AND u.usable = #{request.data.usable}

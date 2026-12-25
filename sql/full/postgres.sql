@@ -410,6 +410,9 @@ CREATE TABLE upm_user (
     phone VARCHAR(20) DEFAULT '',
     operable SMALLINT DEFAULT 1,
     usable SMALLINT DEFAULT 1,
+    disable_type SMALLINT,
+    disable_reason VARCHAR(500),
+    remark VARCHAR(500),
     deleted SMALLINT DEFAULT 0,
     tenant_id BIGINT DEFAULT 1,
     version INT DEFAULT 1,
@@ -437,6 +440,9 @@ COMMENT ON COLUMN upm_user.email IS '邮箱';
 COMMENT ON COLUMN upm_user.phone IS '手机';
 COMMENT ON COLUMN upm_user.operable IS '是否可操作 1-是 0-否';
 COMMENT ON COLUMN upm_user.usable IS '是否可用 1-启用 0-禁用';
+COMMENT ON COLUMN upm_user.disable_type IS '不可用原因分类 1-停用 2-离职 3-封禁';
+COMMENT ON COLUMN upm_user.disable_reason IS '停用、离职或封禁原因';
+COMMENT ON COLUMN upm_user.remark IS '用户管理备注';
 COMMENT ON COLUMN upm_user.deleted IS '是否删除 1-是 0-否';
 COMMENT ON COLUMN upm_user.tenant_id IS '租户ID';
 COMMENT ON COLUMN upm_user.version IS '版本号';

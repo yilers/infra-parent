@@ -2,6 +2,7 @@ package io.github.yilers.upm.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.github.yilers.api.base.BaseAllColumnDomain;
+import io.github.yilers.upm.enums.UserDisableTypeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -39,4 +40,12 @@ public class User extends BaseAllColumnDomain<User> {
     @Schema(description = "扩展字段")
     private String expand;
 
+    @Schema(description = "停用类型 1-停用 2-离职 3-封禁")
+    private UserDisableTypeEnum disableType;
+
+    @Schema(description = "停用原因")
+    private String disableReason;
+
+    @Schema(description = "管理备注")
+    private String remark;
 }
