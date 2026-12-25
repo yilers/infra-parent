@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 
 import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.upm.entity.*;
-import io.github.yilers.upm.enums.ThirdAuthPlatformEnum;
+import io.github.yilers.upm.orgsync.OrgSyncProviderRegistry;
 import io.github.yilers.upm.i18n.UpmManagementMessage;
 import io.github.yilers.upm.i18n.UpmMessage;
 import io.github.yilers.upm.mapper.OrgSyncLogMapper;
@@ -38,14 +38,13 @@ import java.util.*;
 @RequiredArgsConstructor
 public class OrgSyncHandler {
     private static final Duration PREVIEW_TTL = Duration.ofMinutes(10);
-    private static final String PLATFORM = ThirdAuthPlatformEnum.DING_TALK.getCode();
     private final ThirdAuthConfigService configService;
     private final TenantService tenantService;
     private final RoleService roleService;
     private final DeptService deptService;
     private final UserService userService;
     private final CommonHandler commonHandler;
-    private final List<OrgSyncProvider> providers;
+    private final OrgSyncProviderRegistry providerRegistry;
     private final OrgSyncWriter writer;
     private final OrgSyncRunner runner;
     private final OrgSyncLogMapper logMapper;
@@ -67,10 +66,11 @@ public class OrgSyncHandler {
     record Snapshot(
             Integer version, Options options, List<Department> departments, List<Entry> entries) {}
 
-    private ThirdAuthConfig config(boolean enabled) {
+    private ThirdAuthConfig config(String platform, boolean enabled) {
         if (commonHandler.findDataScopeByUserId(StpUtil.getLoginIdAsLong(), null) != null)
             throw new CommonException(UpmManagementMessage.DATA_FORBIDDEN);
-        ThirdAuthConfig cfg = configService.findByPlatform(PLATFORM);
+        providerRegistry.get(platform);
+        ThirdAuthConfig cfg = configService.findByPlatform(platform);
         if (cfg == null
                 || !CommonConst.YES.equals(cfg.getOperable())
                 || enabled
@@ -82,15 +82,8 @@ public class OrgSyncHandler {
         return cfg;
     }
 
-    private OrgSyncProvider provider(ThirdAuthConfig config) {
-        return providers.stream()
-                .filter(p -> p.platform().equals(config.getPlatform()))
-                .findFirst()
-                .orElseThrow(() -> new CommonException(UpmMessage.SYNC_CONFIG));
-    }
-
-    public OrgSyncResponse settings() {
-        ThirdAuthConfig cfg = config(false);
+    public OrgSyncResponse settings(String platform) {
+        ThirdAuthConfig cfg = config(platform, false);
         var parents =
                 deptService.findAllByByUsable(CommonConst.YES).stream()
                         .map(
@@ -119,21 +112,33 @@ public class OrgSyncHandler {
                 roles);
     }
 
-    public void configure(Settings settings) {
-        ThirdAuthConfig cfg = config(false);
+    public String organization(String platform) {
+        ThirdAuthConfig cfg = config(platform, false);
+        return providerRegistry.get(platform).organization(cfg)
+                .orElseThrow(() -> new CommonException(UpmMessage.SYNC_CONFIG));
+    }
+
+    public void configure(String platform, Settings settings) {
+        ThirdAuthConfig cfg = config(platform, false);
         String org = settings.externalOrgId().strip();
         if (!org.matches("[a-zA-Z0-9_.-]+")
                 || cfg.getExternalOrgId() != null && !org.equals(cfg.getExternalOrgId()))
             throw new CommonException(UpmMessage.SYNC_CONFIG);
+        // 首次关联和启用时都核对企业归属，已关联应用停用时无需访问外部接口。
+        if ((cfg.getExternalOrgId() == null || settings.enabled())
+                && providerRegistry.get(platform).organization(cfg)
+                        .filter(actual -> !actual.equals(org)).isPresent()) {
+            throw new CommonException(UpmMessage.SYNC_CONFIG);
+        }
         cfg.setVersion(settings.version());
         cfg.setExternalOrgId(org);
         cfg.setSyncEnabled(settings.enabled() ? CommonConst.YES : CommonConst.NO);
         if (!configService.updateById(cfg)) throw new CommonException(UpmMessage.SYNC_STALE);
     }
 
-    public List<Department> departments() {
-        ThirdAuthConfig cfg = config(true);
-        return provider(cfg).departments(cfg);
+    public List<Department> departments(String platform) {
+        ThirdAuthConfig cfg = config(platform, true);
+        return providerRegistry.get(platform).departments(cfg);
     }
 
     /** 外部部门按父级在前返回，逐层展开子树。失效的选择不能回退成全量。 */
@@ -151,9 +156,9 @@ public class OrgSyncHandler {
         return result;
     }
 
-    private RBucket<String> bucket(String id) {
+    private RBucket<String> bucket(String platform, String id) {
         return redis.getBucket(
-                CommonConst.ORG_SYNC_PREVIEW
+                CommonConst.ORG_SYNC_PREVIEW + platform + ":"
                         + RequestContextHolder.getTenantId()
                         + ":"
                         + StpUtil.getLoginIdAsLong()
@@ -161,10 +166,10 @@ public class OrgSyncHandler {
                         + id);
     }
 
-    public Preview preview(Options options) {
-        ThirdAuthConfig cfg = config(true);
+    public Preview preview(String platform, Options options) {
+        ThirdAuthConfig cfg = config(platform, true);
         runner.validate(options);
-        OrgSyncProvider provider = provider(cfg);
+        OrgSyncProvider provider = providerRegistry.get(platform);
         List<Department> departments = select(provider.departments(cfg), options.departments());
         List<Entry> entries = new ArrayList<>();
         Set<String> accounts = new HashSet<>();
@@ -198,7 +203,7 @@ public class OrgSyncHandler {
                                     ? Action.SKIP
                                     : Action.UPDATE;
                 }
-            } catch (IllegalStateException conflict) {
+            } catch (IllegalStateException | CommonException conflict) {
                 // 保留冲突行供管理员核对。数据库异常不应被归为冲突。
                 action = Action.CONFLICT;
             }
@@ -211,7 +216,7 @@ public class OrgSyncHandler {
             entries.add(new Entry(member, id, account, action, main));
             rows.add(
                     new Row(
-                            member.id(),
+                            member.externalId(),
                             member.name(),
                             account,
                             action.name(),
@@ -219,7 +224,7 @@ public class OrgSyncHandler {
                             main));
         }
         String id = UUID.randomUUID().toString();
-        bucket(id)
+        bucket(platform, id)
                 .set(
                         JSON.writeValueAsString(
                                 new Snapshot(cfg.getVersion(), options, departments, entries)),
@@ -227,9 +232,9 @@ public class OrgSyncHandler {
         return new Preview(id, departments.size(), rows);
     }
 
-    public Long execute(OrgSyncRequest request) {
-        ThirdAuthConfig cfg = config(true);
-        RBucket<String> preview = bucket(request.previewId());
+    public Long execute(String platform, OrgSyncRequest request) {
+        ThirdAuthConfig cfg = config(platform, true);
+        RBucket<String> preview = bucket(platform, request.previewId());
         String raw = preview.get();
         if (raw == null) throw new CommonException(UpmMessage.SYNC_STALE);
         Snapshot snapshot = JSON.readValue(raw, Snapshot.class);
@@ -240,11 +245,11 @@ public class OrgSyncHandler {
         Map<String, String> choices =
                 request.mainDepartments() == null ? Map.of() : request.mainDepartments();
         for (Entry entry : snapshot.entries()) {
-            if (skipped.contains(entry.member().id())
+            if (skipped.contains(entry.member().externalId())
                     || entry.action().skipped()) continue;
             if (!entry.member()
                     .departments()
-                    .contains(choices.getOrDefault(entry.member().id(), entry.mainDepartment())))
+                    .contains(choices.getOrDefault(entry.member().externalId(), entry.mainDepartment())))
                 throw new CommonException(UpmMessage.SYNC_OPTIONS);
         }
         String pwd = request.password();
@@ -260,8 +265,8 @@ public class OrgSyncHandler {
                 JSON.writeValueAsString(snapshot.options()));
     }
 
-    public List<OrgSyncLog> history() {
-        ThirdAuthConfig cfg = config(false);
+    public List<OrgSyncLog> history(String platform) {
+        ThirdAuthConfig cfg = config(platform, false);
         return logMapper.selectList(
                 new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(1, 20, false),
                 Wrappers.<OrgSyncLog>lambdaQuery()

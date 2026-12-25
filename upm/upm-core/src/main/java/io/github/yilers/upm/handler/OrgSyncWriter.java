@@ -12,6 +12,7 @@ import io.github.yilers.upm.orgsync.OrgSyncProvider.Department;
 import io.github.yilers.upm.orgsync.OrgSyncProvider.Member;
 import io.github.yilers.upm.request.OrgSyncRequest.Mode;
 import io.github.yilers.upm.request.OrgSyncRequest.Options;
+import io.github.yilers.upm.thirdauth.ThirdAuthIdentityResolver;
 import io.github.yilers.upm.service.*;
 import io.github.yilers.web.context.RequestContextHolder;
 
@@ -32,6 +33,7 @@ public class OrgSyncWriter {
     private final UserService userService;
     private final UserRoleService userRoleService;
     private final UserThirdService userThirdService;
+    private final ThirdAuthIdentityResolver identityResolver;
 
     enum Resource {
         DEPT,
@@ -119,12 +121,11 @@ public class OrgSyncWriter {
         return new DepartmentResult(dept.getId(), change);
     }
 
-    /** 同名、邮箱和手机号都不是登录凭据。只有本人绑定的 unionId 可以关联已有用户。 */
+    /** 同名、邮箱和手机号都不是登录凭据。只有平台身份标识可以关联已有用户。 */
     Long identity(ThirdAuthConfig config, Member person) {
-        require(!person.unionId().isBlank());
-        OrgSyncMapping mapping = mapping(config, Resource.USER, person.id());
+        OrgSyncMapping mapping = mapping(config, Resource.USER, person.externalId());
         UserThird binding =
-                userThirdService.findByUnionIdAndPlatform(person.unionId(), config.getPlatform());
+                identityResolver.resolve(config.getPlatform(), person.openId(), person.unionId());
         if (mapping != null) {
             // 个人解绑后不能因再次同步而偷偷恢复登录。
             require(binding != null && mapping.getLocalId().equals(binding.getUserId()));
@@ -168,7 +169,7 @@ public class OrgSyncWriter {
             String account,
             String password) {
         require(deptId != null && Objects.equals(expectedId, identity(config, person)));
-        OrgSyncMapping mapping = mapping(config, Resource.USER, person.id());
+        OrgSyncMapping mapping = mapping(config, Resource.USER, person.externalId());
         User user;
         Change change;
         if (expectedId == null) {
@@ -193,6 +194,7 @@ public class OrgSyncWriter {
             binding.setUserId(user.getId());
             binding.setTenantId(config.getTenantId());
             binding.setPlatform(config.getPlatform());
+            binding.setOpenId(person.openId());
             binding.setUnionId(person.unionId());
             require(userThirdService.save(binding));
             change = Change.ADD;
@@ -214,7 +216,7 @@ public class OrgSyncWriter {
                 change = Change.UPDATE;
             }
         }
-        remember(config, Resource.USER, person.id(), user.getId(), mapping);
+        remember(config, Resource.USER, person.externalId(), user.getId(), mapping);
         return change;
     }
 

@@ -19,7 +19,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class OrgSyncTest {
-    private final Member member = new Member("u", "union", "张三", "13800000000",
+    private final Member member = new Member("u", null, "union", "张三", "13800000000",
             "work@example.com", "", List.of("2", "3"));
 
     @Test

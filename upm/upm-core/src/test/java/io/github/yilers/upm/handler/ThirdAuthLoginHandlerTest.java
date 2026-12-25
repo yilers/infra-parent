@@ -2,6 +2,7 @@ package io.github.yilers.upm.handler;
 
 import io.github.yilers.upm.entity.Tenant;
 import io.github.yilers.upm.entity.ThirdAuthConfig;
+import io.github.yilers.upm.thirdauth.ThirdAuthIdentityResolver;
 import io.github.yilers.upm.entity.User;
 import io.github.yilers.upm.entity.UserThird;
 import io.github.yilers.upm.request.ThirdAuthLoginAuthorizeRequest;
@@ -43,7 +44,8 @@ class ThirdAuthLoginHandlerTest {
     private final RBucket<String> stateBucket = mock(RBucket.class);
     private final ThirdAuthProvider provider = mock(ThirdAuthProvider.class);
     private final ThirdAuthLoginHandler handler = new ThirdAuthLoginHandler(
-            tenantService, configService, userThirdService, userService, providerRegistry,
+            tenantService, configService, new ThirdAuthIdentityResolver(userThirdService), userService, providerRegistry,
+            new io.github.yilers.upm.orgsync.OrgSyncProviderRegistry(java.util.List.of()),
             authHandler, redissonClient, JsonMapper.builder().build());
 
     @AfterEach

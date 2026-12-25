@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.upm.entity.OrgSyncMapping;
 import io.github.yilers.upm.entity.ThirdAuthConfig;
+import io.github.yilers.upm.thirdauth.ThirdAuthIdentityResolver;
 import io.github.yilers.upm.entity.User;
 import io.github.yilers.upm.entity.UserThird;
 import io.github.yilers.upm.mapper.OrgSyncMappingMapper;
@@ -31,9 +32,9 @@ class OrgSyncWriterTest {
     private final UserService users = mock(UserService.class);
     private final UserRoleService roles = mock(UserRoleService.class);
     private final UserThirdService bindings = mock(UserThirdService.class);
-    private final OrgSyncWriter writer = new OrgSyncWriter(mappings, mock(DeptService.class), users, roles, bindings);
+    private final OrgSyncWriter writer = new OrgSyncWriter(mappings, mock(DeptService.class), users, roles, bindings, new ThirdAuthIdentityResolver(bindings));
     private final ThirdAuthConfig config = new ThirdAuthConfig();
-    private final Member person = new Member("external", "union", "张三", "", "", "2", List.of("2"));
+    private final Member person = new Member("external", null, "union", "张三", "", "", "2", List.of("2"));
     private final OrgSyncRequest.Options options = new OrgSyncRequest.Options(
             OrgSyncRequest.Mode.INSERT_UPDATE, OrgSyncRequest.Rule.PINYIN, 10L, List.of(30L), List.of());
 

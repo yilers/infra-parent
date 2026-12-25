@@ -159,7 +159,7 @@ public class OrgSyncRunner {
             progress(batch);
         }
         for (Entry entry : plan.entries()) {
-            String id = entry.member().id();
+            String id = entry.member().externalId();
             try {
                 if (skipped.contains(id)
                         || entry.action().skipped()) {

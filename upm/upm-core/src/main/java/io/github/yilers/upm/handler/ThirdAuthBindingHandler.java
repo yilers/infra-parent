@@ -11,6 +11,7 @@ import io.github.yilers.upm.response.ThirdAuthAuthorizeResponse;
 import io.github.yilers.upm.response.ThirdAuthBindingResponse;
 import io.github.yilers.upm.service.ThirdAuthConfigService;
 import io.github.yilers.upm.service.UserThirdService;
+import io.github.yilers.upm.thirdauth.ThirdAuthIdentityResolver;
 import io.github.yilers.upm.thirdauth.ThirdAuthProvider;
 import io.github.yilers.upm.thirdauth.ThirdAuthProviderRegistry;
 import io.github.yilers.upm.thirdauth.ThirdAuthUserIdentity;
@@ -48,6 +49,7 @@ public class ThirdAuthBindingHandler {
 
     private final ThirdAuthConfigService thirdAuthConfigService;
     private final UserThirdService userThirdService;
+    private final ThirdAuthIdentityResolver identityResolver;
     private final ThirdAuthProviderRegistry providerRegistry;
     private final RedissonClient redissonClient;
     private final ObjectMapper objectMapper;
@@ -97,9 +99,16 @@ public class ThirdAuthBindingHandler {
         ThirdAuthConfig config = findAvailableConfig(state.platform());
         ThirdAuthUserIdentity identity = providerRegistry.get(state.platform())
                 .exchangeUserIdentity(config, request.getAuthCode());
-        checkIdentityOwner(identity, state.platform(), currentUserId);
+        UserThird owner = identityResolver.resolve(state.platform(), identity.openId(), identity.unionId());
+        if (owner != null && !Long.valueOf(currentUserId).equals(owner.getUserId())) {
+            throw new CommonException(UpmAccessMessage.THIRD_ALREADY_BOUND);
+        }
 
         UserThird binding = userThirdService.findByUserIdAndPlatform(currentUserId, state.platform());
+        // 新身份与既有绑定没有共同标识时，不能复用旧行，否则会混入旧账号的 unionId。
+        if (binding != null && owner == null) {
+            throw new CommonException(UpmAccessMessage.THIRD_UNBIND_FIRST);
+        }
         if (binding == null) {
             binding = new UserThird();
             binding.setUserId(currentUserId);
@@ -152,19 +161,6 @@ public class ThirdAuthBindingHandler {
             return objectMapper.readValue(value, ThirdAuthBindState.class);
         } catch (JacksonException exception) {
             throw new CommonException(UpmAccessMessage.THIRD_BIND_STATE_INVALID);
-        }
-    }
-
-    private void checkIdentityOwner(ThirdAuthUserIdentity identity, String platform, long currentUserId) {
-        UserThird openIdOwner = userThirdService.findByOpenIdAndPlatform(identity.openId(), platform);
-        if (openIdOwner != null && !Long.valueOf(currentUserId).equals(openIdOwner.getUserId())) {
-            throw new CommonException(UpmAccessMessage.THIRD_ALREADY_BOUND);
-        }
-        if (StrUtil.isNotBlank(identity.unionId())) {
-            UserThird unionIdOwner = userThirdService.findByUnionIdAndPlatform(identity.unionId(), platform);
-            if (unionIdOwner != null && !Long.valueOf(currentUserId).equals(unionIdOwner.getUserId())) {
-                throw new CommonException(UpmAccessMessage.THIRD_ALREADY_BOUND);
-            }
         }
     }
 

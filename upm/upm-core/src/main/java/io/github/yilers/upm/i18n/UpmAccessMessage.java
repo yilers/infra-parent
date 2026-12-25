@@ -41,6 +41,10 @@ public enum UpmAccessMessage implements MessageCode {
 
     // 第三方认证
     THIRD_DING_TOKEN_MISSING("upm.access.third-ding-token-missing", "钉钉未返回用户访问凭证"),
+    THIRD_UNBIND_FIRST("upm.access.third-unbind-first", "请先解绑当前平台账号，再绑定新账号"),
+    THIRD_FEISHU_AUTH_FAILED("upm.access.third-feishu-auth-failed", "飞书授权失败，请检查应用配置和用户信息权限"),
+    THIRD_FEISHU_ORG_MISMATCH("upm.access.third-feishu-org-mismatch", "飞书企业与当前租户配置不一致"),
+    THIRD_FEISHU_ORG_FAILED("upm.access.third-feishu-org-failed", "读取飞书企业信息失败，请检查应用凭据和企业信息权限"),
     THIRD_DING_IDENTITY_MISSING("upm.access.third-ding-identity-missing", "钉钉未返回用户身份信息"),
     THIRD_DING_AUTH_FAILED("upm.access.third-ding-auth-failed", "钉钉授权失败，请重新发起绑定"),
     THIRD_PLATFORM_UNSUPPORTED("upm.access.third-platform-unsupported", "暂不支持该第三方认证平台"),

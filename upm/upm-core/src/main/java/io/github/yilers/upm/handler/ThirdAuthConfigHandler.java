@@ -11,6 +11,7 @@ import io.github.yilers.upm.response.ThirdAuthConfigResponse;
 import io.github.yilers.upm.response.ThirdAuthPlatformResponse;
 import io.github.yilers.upm.service.ThirdAuthConfigService;
 import io.github.yilers.upm.thirdauth.ThirdAuthProviderRegistry;
+import io.github.yilers.upm.orgsync.OrgSyncProviderRegistry;
 import io.github.yilers.upm.i18n.UpmAccessMessage;
 import io.github.yilers.upm.i18n.UpmMessage;
 import io.github.yilers.upm.i18n.UpmManagementMessage;
@@ -38,6 +39,7 @@ public class ThirdAuthConfigHandler {
 
     private final ThirdAuthConfigService thirdAuthConfigService;
     private final ThirdAuthProviderRegistry providerRegistry;
+    private final OrgSyncProviderRegistry orgSyncProviderRegistry;
 
     /**
      * 查询第三方认证平台目录及当前租户的配置状态。
@@ -53,7 +55,8 @@ public class ThirdAuthConfigHandler {
                     boolean configured = config != null;
                     boolean usable = implemented && configured && CommonConst.YES.equals(config.getUsable());
                     return new ThirdAuthPlatformResponse(platform.getCode(), platform.getName(), platform.getIcon(),
-                            implemented, configured, usable, config == null ? null : config.getId());
+                            implemented, configured, usable, config == null ? null : config.getId(),
+                            orgSyncProviderRegistry.supports(platform.getCode()));
                 })
                 .toList();
     }

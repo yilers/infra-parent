@@ -16,5 +16,6 @@ public record ThirdAuthPlatformResponse(
         @Schema(description = "当前服务是否已实现该平台认证", example = "true") boolean implemented,
         @Schema(description = "当前租户是否已创建该平台配置", example = "true") boolean configured,
         @Schema(description = "当前租户是否已启用该平台", example = "true") boolean usable,
-        @Schema(description = "配置记录ID，仅管理端目录返回") Long configId) {
+        @Schema(description = "配置记录ID，仅管理端目录返回") Long configId,
+        @Schema(description = "该平台是否已接入组织同步") boolean supportOrgSync) {
 }

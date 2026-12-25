@@ -119,6 +119,7 @@ public class DingTalkOrgSyncProvider implements OrgSyncProvider {
                                     key ->
                                             new Member(
                                                     key,
+                                                    null,
                                                     text(item, "unionid"),
                                                     required(item, "name"),
                                                     text(item, "mobile"),

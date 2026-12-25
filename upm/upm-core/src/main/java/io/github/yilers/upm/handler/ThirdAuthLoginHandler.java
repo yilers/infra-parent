@@ -16,7 +16,8 @@ import io.github.yilers.upm.response.ThirdAuthPlatformResponse;
 import io.github.yilers.upm.service.TenantService;
 import io.github.yilers.upm.service.ThirdAuthConfigService;
 import io.github.yilers.upm.service.UserService;
-import io.github.yilers.upm.service.UserThirdService;
+import io.github.yilers.upm.thirdauth.ThirdAuthIdentityResolver;
+import io.github.yilers.upm.orgsync.OrgSyncProviderRegistry;
 import io.github.yilers.upm.thirdauth.ThirdAuthProvider;
 import io.github.yilers.upm.thirdauth.ThirdAuthProviderRegistry;
 import io.github.yilers.upm.thirdauth.ThirdAuthUserIdentity;
@@ -50,9 +51,10 @@ public class ThirdAuthLoginHandler {
 
     private final TenantService tenantService;
     private final ThirdAuthConfigService thirdAuthConfigService;
-    private final UserThirdService userThirdService;
+    private final ThirdAuthIdentityResolver identityResolver;
     private final UserService userService;
     private final ThirdAuthProviderRegistry providerRegistry;
+    private final OrgSyncProviderRegistry orgSyncProviderRegistry;
     private final AuthHandler authHandler;
     private final RedissonClient redissonClient;
     private final ObjectMapper objectMapper;
@@ -83,7 +85,7 @@ public class ThirdAuthLoginHandler {
                             return null;
                         }
                         return new ThirdAuthPlatformResponse(platform.getCode(), platform.getName(),
-                                platform.getIcon(), true, true, true, null);
+                                platform.getIcon(), true, true, true, null, orgSyncProviderRegistry.supports(platform.getCode()));
                     })
                     .filter(java.util.Objects::nonNull)
                     .toList();
@@ -129,7 +131,7 @@ public class ThirdAuthLoginHandler {
             ThirdAuthConfig config = findAvailableConfig(state.platform());
             ThirdAuthUserIdentity identity = providerRegistry.get(state.platform())
                     .exchangeUserIdentity(config, request.getAuthCode());
-            UserThird binding = findBinding(identity, state.platform());
+            UserThird binding = identityResolver.resolve(state.platform(), identity.openId(), identity.unionId());
             if (binding == null) {
                 throw new CommonException(UpmAccessMessage.THIRD_ACCOUNT_NOT_BOUND);
             }
@@ -153,14 +155,6 @@ public class ThirdAuthLoginHandler {
             throw new CommonException(UpmAccessMessage.THIRD_CONFIG_INCOMPLETE);
         }
         return config;
-    }
-
-    private UserThird findBinding(ThirdAuthUserIdentity identity, String platform) {
-        UserThird binding = userThirdService.findByOpenIdAndPlatform(identity.openId(), platform);
-        if (binding == null && StrUtil.isNotBlank(identity.unionId())) {
-            binding = userThirdService.findByUnionIdAndPlatform(identity.unionId(), platform);
-        }
-        return binding;
     }
 
     private String writeState(ThirdAuthLoginState state) {

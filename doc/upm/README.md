@@ -67,4 +67,4 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 - `POST /user/usable` 改为设置目标状态，例如 `{"id":"123","version":3,"usable":0,"disableType":2}`。版本冲突需要刷新列表。旧客户端只传 ID 的请求将被拒绝。普通新增默认启用，资料编辑不更改状态。
 - 分页查询正常账号传 `data.usable=1`，按停用类型查询传 `data.disableType`。状态与密码错误触发的临时登录锁定独立。
 
-- [钉钉组织同步](ORG_SYNC.md)
+- [钉钉与飞书组织同步](ORG_SYNC.md)
