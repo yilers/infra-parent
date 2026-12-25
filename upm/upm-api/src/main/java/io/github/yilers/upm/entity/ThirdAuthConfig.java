@@ -40,4 +40,11 @@ public class ThirdAuthConfig extends BaseAllColumnDomain<ThirdAuthConfig> {
 
     @Schema(description = "配置说明")
     private String description;
+
+    @Schema(description = "外部企业标识，钉钉填写 CorpId")
+    private String externalOrgId;
+    @Schema(description = "是否开启通讯录同步")
+    private Integer syncEnabled;
+    @Schema(description = "最近一次同步选项，不含密码")
+    private String syncConfig;
 }

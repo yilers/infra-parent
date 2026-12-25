@@ -12,6 +12,7 @@ import io.github.yilers.upm.response.ThirdAuthPlatformResponse;
 import io.github.yilers.upm.service.ThirdAuthConfigService;
 import io.github.yilers.upm.thirdauth.ThirdAuthProviderRegistry;
 import io.github.yilers.upm.i18n.UpmAccessMessage;
+import io.github.yilers.upm.i18n.UpmMessage;
 import io.github.yilers.upm.i18n.UpmManagementMessage;
 import io.github.yilers.web.exception.CommonException;
 import lombok.RequiredArgsConstructor;
@@ -94,6 +95,11 @@ public class ThirdAuthConfigHandler {
         ThirdAuthConfig config = findOperable(request.getId());
         if (!config.getPlatform().equals(request.getPlatform())) {
             throw new CommonException(UpmAccessMessage.THIRD_PLATFORM_IMMUTABLE);
+        }
+        // 组织映射属于原应用，不允许沿用既有映射导入另一套应用的员工。
+        if (StrUtil.isNotBlank(config.getExternalOrgId())
+                && !config.getClientId().equals(StrUtil.trim(request.getClientId()))) {
+            throw new CommonException(UpmMessage.SYNC_CONFIG);
         }
         fillConfiguration(config, request, false);
         config.setVersion(request.getVersion());

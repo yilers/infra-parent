@@ -265,3 +265,25 @@ WHERE public_code IS NOT NULL GROUP BY public_code HAVING COUNT(*) > 1;
 ```sql
 SELECT COUNT(*) FROM upm_user WHERE usable = 0 AND disable_type IS NULL;
 ```
+
+## 钉钉组织同步
+
+完成用户状态分类后，先检查同一身份是否绑定多个用户。下列查询必须无结果，否则先核实原绑定归属，不能任意删除记录。
+
+```sql
+SELECT tenant_id, platform, union_id, COUNT(*) FROM upm_user_third
+WHERE union_id IS NOT NULL AND union_id <> ''
+GROUP BY tenant_id, platform, union_id HAVING COUNT(*) > 1;
+```
+
+停写并备份后选择 [MySQL](20261225_org_sync.mysql.sql) 或 [PostgreSQL](20261225_org_sync.postgres.sql)。脚本补齐第三方配置列、绑定唯一索引、组织映射、同步日志和管理员权限。若执行中断，检查同名索引及表的结构，修复后可重复执行。空库只执行全量脚本。
+
+```sql
+SELECT tenant_id, platform, sync_enabled, external_org_id FROM upm_third_auth_config;
+SELECT COUNT(*) FROM upm_org_sync_mapping;
+SELECT COUNT(*) FROM upm_org_sync_log;
+SELECT tenant_id, COUNT(*) FROM upm_permission
+WHERE permission_code='system:thirdAuth:sync' AND deleted=0 GROUP BY tenant_id;
+```
+
+首次迁移应默认关闭同步，已有 infra 第三方认证菜单的租户应各有一个同步按钮。重新登录后按[使用说明](../../doc/upm/ORG_SYNC.md)配置。

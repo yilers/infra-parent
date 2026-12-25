@@ -9,6 +9,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum UpmMessage implements MessageCode {
 
+    SYNC_CONFIG("upm.sync.config", "请检查组织同步开关、企业标识和钉钉应用配置"),
+    SYNC_REMOTE("upm.sync.remote", "通讯录读取失败，请检查钉钉应用权限和可见范围"),
+    SYNC_STALE("upm.sync.stale", "同步预览已过期或配置已变化，请重新预览"),
+    SYNC_BUSY("upm.sync.busy", "已有同步任务执行中，请稍后再试"),
+    SYNC_OPTIONS("upm.sync.options", "请检查部门范围、普通角色和账号规则"),
     // 登录认证
     LOGIN_INVALID_CREDENTIALS("upm.login.invalid-credentials", "账号或密码错误"),
     LOGIN_TENANT_DISABLED("upm.login.tenant-disabled", "租户已禁用"),

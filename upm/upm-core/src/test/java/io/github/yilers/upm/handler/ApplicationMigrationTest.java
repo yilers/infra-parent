@@ -53,6 +53,7 @@ class ApplicationMigrationTest {
                 assertEquals(14, count(connection, "SELECT COUNT(*) FROM upm_role_permission WHERE role_id IN (10, 20) AND permission_id BETWEEN 197 AND 203"));
                 assertEquals(1, count(connection, "SELECT COUNT(*) FROM upm_role_permission WHERE role_id=10 AND permission_id=195"));
                 assertEquals(10, count(connection, "SELECT COUNT(*) FROM upm_role_permission rp JOIN upm_permission p ON p.id=rp.permission_id WHERE p.component='system/application/index' OR p.permission_code LIKE 'system:application:%'"));
+                assertEquals(2, count(connection, "SELECT COUNT(*) FROM upm_role_permission rp JOIN upm_permission p ON rp.permission_id=p.id WHERE p.permission_code='system:thirdAuth:sync' AND rp.role_id IN (10,20)"));
                 // 普通索引允许保留删除历史；重新登记生成新ID，原授权不会关联到新字段。
                 int originalFieldId = count(connection, "SELECT id FROM upm_field WHERE tenant_id=1 AND resource_code='system:user' AND field_code='phone' AND deleted=0");
                 RunScript.execute(connection, new StringReader("INSERT INTO upm_role_field (tenant_id,role_id,field_id,view_mode) VALUES (1,10," + originalFieldId + ",'HIDDEN');"

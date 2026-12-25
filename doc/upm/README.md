@@ -66,3 +66,5 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev
 - `usable=0` 禁止登录，`disableType` 为 1 停用、2 离职、3 封禁。封禁必须填写 `disableReason`，最多 500 个字符。可以直接变更停用分类。
 - `POST /user/usable` 改为设置目标状态，例如 `{"id":"123","version":3,"usable":0,"disableType":2}`。版本冲突需要刷新列表。旧客户端只传 ID 的请求将被拒绝。普通新增默认启用，资料编辑不更改状态。
 - 分页查询正常账号传 `data.usable=1`，按停用类型查询传 `data.disableType`。状态与密码错误触发的临时登录锁定独立。
+
+- [钉钉组织同步](ORG_SYNC.md)

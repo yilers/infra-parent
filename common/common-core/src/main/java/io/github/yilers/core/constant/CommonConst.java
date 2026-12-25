@@ -102,6 +102,10 @@ public class CommonConst {
      */
     public static final String THIRD_AUTH_LOGIN_STATE_CACHE_NAME = "thirdAuth:loginState:";
 
+    /** 组织同步预览按租户和操作人隔离，执行锁按租户隔离。 */
+    public static final String ORG_SYNC_PREVIEW = "upm:org:preview:";
+    public static final String ORG_SYNC_LOCK = "upm:org:sync:";
+
     /**
      * 账号密码登录失败次数缓存名称
      */
