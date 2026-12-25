@@ -1,0 +1,1 @@
+var e=`用户状态`,t=`正常`,n=`停用`,r=`离职`,i=`封禁`,a=`修改状态`,o=`原因`,s=`请填写封禁原因`,c=`备注`,l={status:e,active:t,disabled:n,resigned:r,banned:i,change:a,reason:o,required:s,remark:c};export{t as active,i as banned,a as change,l as default,n as disabled,o as reason,c as remark,s as required,r as resigned,e as status};

@@ -1,0 +1,1 @@
+var e=`Account status`,t=`Active`,n=`Disabled`,r=`Resigned`,i=`Banned`,a=`Change status`,o=`Reason`,s=`Enter a reason for the ban`,c=`Notes`,l={status:e,active:t,disabled:n,resigned:r,banned:i,change:a,reason:o,required:s,remark:c};export{t as active,i as banned,a as change,l as default,n as disabled,o as reason,c as remark,s as required,r as resigned,e as status};
