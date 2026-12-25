@@ -1,5 +1,7 @@
 # infra-parent
 
+[![CI](https://github.com/yilers/infra-parent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yilers/infra-parent/actions/workflows/ci.yml)
+
 infra-parent 是一套基于 Spring Boot 4 的多租户基础服务，核心提供 UPM（User Permission Management）用户权限中心。它既可以作为统一认证与权限中心独立部署，也可以通过 Maven 模块直接集成到业务系统。
 
 1.2.1 已发布。本版新增双因素认证、站内消息与邮件通知，提供可独立接入的 SSO 客户端，并统一行、列数据权限的接入方式。已有部署请先查看[数据库迁移说明](sql/migration/README.md)。
@@ -318,6 +320,16 @@ https://upm.example.com/third-auth-callback.html
 - [通知服务接入](doc/notice/README.md)
 - [文件服务接入](doc/file/README.md)
 - [SQL 执行说明](sql/README.md)
+
+## 持续集成
+
+[GitHub Actions 工作流](.github/workflows/ci.yml) 在分支推送和拉取请求（PR）时自动运行，也可在 Actions → CI 中手动触发。JDK 21 和 25 分别编译、测试并打包全部 Maven 模块，编译目标保持 Java 21。工作流缓存 Maven 依赖，不执行部署或发布。
+
+在仓库根目录切换到对应 JDK 后，运行以下命令可复现 CI 检查。父 POM 默认跳过测试，验证时需显式开启。
+
+```bash
+mvn -B -ntp -DskipTests=false clean verify
+```
 
 ## 常用命令
 
