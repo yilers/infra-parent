@@ -1,6 +1,8 @@
 package io.github.yilers.file;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import io.github.yilers.file.entity.*;
 import io.github.yilers.file.model.StorageKind;
@@ -9,6 +11,11 @@ import io.github.yilers.file.model.Upload.Mode;
 import io.github.yilers.file.service.UploadRules;
 import io.github.yilers.file.storage.*;
 import io.github.yilers.web.exception.CommonException;
+import io.github.yilers.x.file.storage.core.FileInfo;
+import io.github.yilers.x.file.storage.core.FileStorageService;
+import io.github.yilers.x.file.storage.core.upload.FilePartInfo;
+import io.github.yilers.x.file.storage.core.upload.FilePartInfoList;
+import io.github.yilers.x.file.storage.core.upload.ListPartsPretreatment;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -53,6 +60,24 @@ class FileStorageTest {
         } finally {
             registry.close();
         }
+    }
+
+    @Test
+    void partsRequireCompleteListingAndKeepLatestPartInOrder() {
+        var sdk = mock(FileStorageService.class);
+        var target = new StoredObject(sdk, new FileInfo());
+        var query = mock(ListPartsPretreatment.class);
+        when(sdk.listParts(target.info())).thenReturn(query);
+        var first = new FilePartInfo().setPartNumber(1);
+        var old = new FilePartInfo().setPartNumber(2).setETag("old");
+        var latest = new FilePartInfo().setPartNumber(2).setETag("new");
+        var result = new FilePartInfoList().setList(List.of(old, latest, first));
+        when(query.listParts()).thenReturn(result);
+
+        result.setIsTruncated(true);
+        assertThrows(CommonException.class, target::parts);
+        result.setIsTruncated(false);
+        assertEquals(List.of(first, latest), target.parts());
     }
 
     @Test

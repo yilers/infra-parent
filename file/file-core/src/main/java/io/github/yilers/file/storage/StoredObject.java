@@ -87,25 +87,15 @@ public record StoredObject(FileStorageService client, FileInfo info) {
                         });
     }
 
-    /** 客户端确认可能丢失，恢复及合并前按平台实际记录对账，包含超过一页的对象。 */
+    /** SDK 自动分页。清单仍被截断时不能对账，否则会误删已上传分片的本地记录。 */
     public List<FilePartInfo> parts() {
-        var result = new TreeMap<Integer, FilePartInfo>();
-        int marker = 0;
-        while (true) {
-            var page =
-                    client.listParts(info)
-                            .setPartNumberMarker(marker)
-                            .setMaxParts(1000)
-                            .listParts();
-            for (var part : page.getList()) result.put(part.getPartNumber(), part);
-            if (!Boolean.TRUE.equals(page.getIsTruncated()))
-                return new ArrayList<>(result.values());
-            require(
-                    page.getNextPartNumberMarker() != null
-                            && page.getNextPartNumberMarker() > marker,
-                    "存储平台分片游标异常");
-            marker = page.getNextPartNumberMarker();
-        }
+        var parts = client.listParts(info).listParts();
+        require(!Boolean.TRUE.equals(parts.getIsTruncated()), "存储平台分片列表不完整");
+
+        // 同一分片重传时保留最后一条记录，并按分片号升序交给续传和合并流程。
+        var ordered = new TreeMap<Integer, FilePartInfo>();
+        for (var part : parts.getList()) ordered.put(part.getPartNumber(), part);
+        return new ArrayList<>(ordered.values());
     }
 
     public static MessageDigest digest() {
