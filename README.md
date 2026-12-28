@@ -1,6 +1,10 @@
 # infra-parent
 
 [![CI](https://github.com/yilers/infra-parent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yilers/infra-parent/actions/workflows/ci.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.yilers/upm-core)](https://central.sonatype.com/artifact/io.github.yilers/upm-core)
+![Java 21+](https://img.shields.io/badge/Java-21%2B-orange)
+![Spring Boot 4.x](https://img.shields.io/badge/Spring%20Boot-4.x-6DB33F?logo=springboot&logoColor=white)
+[![License](https://img.shields.io/github/license/yilers/infra-parent)](LICENSE)
 
 infra-parent 是一套基于 Spring Boot 4 的多租户基础服务，核心提供 UPM（User Permission Management）用户权限中心。它既可以作为统一认证与权限中心独立部署，也可以通过 Maven 模块直接集成到业务系统。
 
