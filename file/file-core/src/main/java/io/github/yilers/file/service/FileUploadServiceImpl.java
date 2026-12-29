@@ -90,9 +90,8 @@ public class FileUploadServiceImpl implements FileUploadService {
         UploadRules.validate(config, input.fileName(), input.size());
         require(input.sha256() != null && input.sha256().matches("[0-9a-f]{64}"), "需要文件 SHA-256");
         var platform = fileAccess.platform(config.getPlatformId());
-        Mode mode =
-                UploadRules.select(
-                        config, input.mode(), input.size(), platform.getKind().supportsPresign());
+        var support = registry.client(platform).getFileStorageSupportInfo();
+        Mode mode = UploadRules.select(config, input.mode(), input.size(), support);
         var previous =
                 previous(config, input.requestId(), input.fileName(), input.size(), input.sha256());
         if (previous != null) return new Plan(mode, null, null, List.of(), previous);
@@ -177,7 +176,7 @@ public class FileUploadServiceImpl implements FileUploadService {
         task.setFileName(input.fileName());
         task.setPartSize(
                 mode.multipart()
-                        ? UploadRules.partSize(input.partSize(), input.size())
+                        ? UploadRules.partSize(input.partSize(), input.size(), support.getMultipartUpload())
                         : input.size());
         task.setSha256(input.sha256());
         task.setVersion(1);
@@ -206,7 +205,8 @@ public class FileUploadServiceImpl implements FileUploadService {
     public FileInfo upload(Metadata metadata, InputStream content, long size) {
         var config = fileAccess.resolve(metadata.configCode());
         UploadRules.validate(config, metadata.fileName(), size);
-        UploadRules.select(config, Mode.SERVER, size, false);
+        require(config.getMode() == Upload.Channel.SERVER || config.getMode() == Upload.Channel.BOTH,
+                "此配置不允许后端上传");
         var previous = previous(config, metadata.requestId(), metadata.fileName(), size, null);
         if (previous != null) {
             // 普通上传没有预先声明摘要，重放时仍需核对真实内容。
@@ -281,7 +281,7 @@ public class FileUploadServiceImpl implements FileUploadService {
                     config,
                     Mode.valueOf(task.getMode()),
                     task.getFileSize(),
-                    fileAccess.platform(task.getPlatformId()).getKind().supportsPresign());
+                    registry.client(fileAccess.platform(task.getPlatformId())).getFileStorageSupportInfo());
         }
         return task;
     }

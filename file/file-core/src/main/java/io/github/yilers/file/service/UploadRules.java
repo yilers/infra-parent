@@ -7,6 +7,9 @@ import io.github.yilers.file.entity.FileTask;
 import io.github.yilers.file.model.Upload.Channel;
 import io.github.yilers.file.model.Upload.Mode;
 
+import io.github.yilers.x.file.storage.core.FileStorageSupportInfo;
+import io.github.yilers.x.file.storage.core.upload.MultipartUploadSupportInfo;
+
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -73,25 +76,53 @@ public final class UploadRules {
                 "不允许该文件扩展名");
     }
 
-    public static Mode select(
-            FileConfig config, Mode requested, long size, boolean supportsPresign) {
+    /** 自动模式优先使用可用的直传方式，大文件优先分片。 */
+    public static Mode select(FileConfig config, Mode requested, long size, FileStorageSupportInfo support) {
         Channel channel = config.getMode();
-        boolean direct = supportsPresign && (channel == Channel.DIRECT || channel == Channel.BOTH);
         boolean server = channel == Channel.SERVER || channel == Channel.BOTH;
+        boolean direct = channel == Channel.DIRECT || channel == Channel.BOTH;
+        var signing = support.getPresignedUrlSupportInfo();
+        var parts = support.getMultipartUpload();
+        boolean multipart = Boolean.TRUE.equals(parts.getIsSupport())
+                && Boolean.TRUE.equals(parts.getIsSupportListParts())
+                && Boolean.TRUE.equals(parts.getIsSupportAbort());
+        // 单段直传确认时需要复制最终对象；分片直传需要逐片签名和续传对账。
+        boolean singleDirect = direct && support.isSameCopy()
+                && Boolean.TRUE.equals(signing.getIsSupportUpload()) && size <= MAX_DIRECT_SIZE;
+        boolean partDirect = direct && multipart && Boolean.TRUE.equals(signing.getIsSupportUploadPart());
         if (requested == null || requested == Mode.AUTO) {
-            if (direct) return size >= AUTO_THRESHOLD ? Mode.DIRECT_MULTIPART : Mode.DIRECT;
-            require(server, "存储平台不支持预签名");
-            return size >= AUTO_THRESHOLD ? Mode.SERVER_MULTIPART : Mode.SERVER;
+            if (partDirect && (size >= AUTO_THRESHOLD || !singleDirect)) return Mode.DIRECT_MULTIPART;
+            if (singleDirect) return Mode.DIRECT;
+            require(server, "存储平台不支持所需的预签名上传方式");
+            return size >= AUTO_THRESHOLD && multipart ? Mode.SERVER_MULTIPART : Mode.SERVER;
         }
-        require(requested.direct() ? direct : server, "此配置不允许所选上传方式");
-        require(requested != Mode.DIRECT || size <= MAX_DIRECT_SIZE, "请使用分片上传");
+        require(switch (requested) {
+            case DIRECT -> singleDirect;
+            case DIRECT_MULTIPART -> partDirect;
+            case SERVER -> server;
+            case SERVER_MULTIPART -> server && multipart;
+            default -> false;
+        }, "配置或存储平台不支持所选上传方式");
         return requested;
     }
 
-    public static long partSize(Long requested, long size) {
-        long bytes = requested == null ? DEFAULT_PART : requested;
-        require(bytes >= MIN_PART_SIZE && bytes <= MAX_PART_SIZE, "分片大小应为5至64 MiB");
-        return Math.max(bytes, Math.ceilDiv(size, MAX_PARTS));
+    /** 同时满足业务限制与平台已声明的限制；未声明的限制沿用系统默认值。 */
+    public static long partSize(Long requested, long size, MultipartUploadSupportInfo limits) {
+        long min = limits.getMinPartSize() == null ? MIN_PART_SIZE : Math.max(MIN_PART_SIZE, limits.getMinPartSize());
+        long max = limits.getMaxPartSize() == null ? MAX_PART_SIZE : Math.min(MAX_PART_SIZE, limits.getMaxPartSize());
+        long count = limits.getMaxPartCount() == null ? MAX_PARTS : Math.min(MAX_PARTS, limits.getMaxPartCount());
+        if (limits.getMaxPartNumber() != null) count = Math.min(count, limits.getMaxPartNumber());
+        require(count > 0 && min <= max && (limits.getMinPartNumber() == null || limits.getMinPartNumber() <= 1),
+                "存储平台分片限制与上传配置不兼容");
+        require(limits.getMaxFileSize() == null || size <= limits.getMaxFileSize(), "文件大小超过平台限制");
+        long bytes = requested == null ? Math.clamp(DEFAULT_PART, min, max) : requested;
+        require(bytes >= min && bytes <= max, "分片大小超出配置或平台范围");
+        bytes = Math.max(bytes, Math.ceilDiv(size, count));
+        require(bytes <= max, "文件超过平台可上传的分片数量");
+        long last = size % bytes;
+        require(!Boolean.FALSE.equals(limits.getLastPartAllowSmaller()) || last == 0 || last >= min,
+                "末片大小不满足平台要求");
+        return bytes;
     }
 
     public static long expected(FileTask task, int number) {

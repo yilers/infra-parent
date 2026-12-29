@@ -7,7 +7,10 @@ public enum StorageKind {
     /** S3 兼容对象存储，包括 RustFS。 */
     S3;
 
-    /** 仅表示平台类型支持预签名，实际能力还需检查客户端。 */
+    /**
+     * @deprecated 只表示平台类型。配置校验和上传模式选择应查询实际客户端的平台能力。
+     */
+    @Deprecated
     public boolean supportsPresign() {
         return this == S3;
     }

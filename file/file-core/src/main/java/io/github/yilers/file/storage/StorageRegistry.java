@@ -5,7 +5,6 @@ import static io.github.yilers.file.service.FileAccess.require;
 import io.github.yilers.file.entity.FilePlatformConfig;
 import io.github.yilers.file.model.StorageKind;
 import io.github.yilers.x.file.storage.core.*;
-import io.github.yilers.x.file.storage.core.platform.AmazonS3V2FileStorage;
 
 import jakarta.annotation.PreDestroy;
 
@@ -85,17 +84,15 @@ public class StorageRegistry {
         return service;
     }
 
-    /** 检查本地路径写权限或 S3 桶的访问权限，不生成业务文件。 */
+    /** SDK 检查存储目标可访问性。本地目录按需创建，并额外验证实际写入权限。 */
     public void test(FilePlatformConfig config) throws IOException {
         var client = client(config);
-        if (client.getFileStorage() instanceof AmazonS3V2FileStorage s3) {
-            s3.getClient().getClient().headBucket(b -> b.bucket(config.getBucket()));
-        } else {
-            Path dir =
-                    Files.createDirectories(
-                            root.resolve(client.getProperties().getDefaultPlatform()));
+        if (config.getKind() == StorageKind.LOCAL) {
+            Path dir = Files.createDirectories(root.resolve(client.getProperties().getDefaultPlatform()));
             Files.delete(Files.createTempFile(dir, "check-", ".tmp"));
         }
+        var result = client.testConnection();
+        require(result.isSuccess(), "存储连接测试失败（" + result.getStatus() + "）");
     }
 
     @PreDestroy

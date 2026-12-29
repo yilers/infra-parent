@@ -135,11 +135,12 @@ public class FileSettingsServiceImpl implements FileSettingsService {
                                 || row.getExtensions().matches("[a-zA-Z0-9]+(,[a-zA-Z0-9]+)*")),
                 "扩展名请使用英文逗号分隔");
         var platform = filePlatformConfigMapper.selectById(row.getPlatformId());
-        require(
-                platform != null
-                        && (platform.getKind().supportsPresign()
-                                || row.getMode() == Channel.SERVER),
-                "本地存储仅支持后端上传");
+        require(platform != null, "存储平台不存在");
+        if (row.getMode() != Channel.SERVER) {
+            var support = registry.client(platform).getFileStorageSupportInfo();
+            // DIRECT 和 BOTH 的配置都必须实际具备至少一种直传方式。
+            require(UploadRules.select(row, Mode.AUTO, 1, support).direct(), "存储平台不支持预签名上传");
+        }
         row.setTenantId(tenant());
         row.setDeleted(NO);
         row.setUpdateTime(LocalDateTime.now());

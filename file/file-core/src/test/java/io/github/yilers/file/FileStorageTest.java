@@ -27,7 +27,7 @@ import java.util.*;
 
 class FileStorageTest {
     @Test
-    void localPartsResumeAndMerge(@TempDir Path root) {
+    void localPartsResumeAndMerge(@TempDir Path root) throws IOException {
         var registry = new StorageRegistry(root.toString(), "", new StorageSecretCipher(""));
         var config = new FilePlatformConfig();
         config.setTenantId(1L);
@@ -35,7 +35,13 @@ class FileStorageTest {
         config.setKind(StorageKind.LOCAL);
         config.setVersion(1);
         try {
+            registry.test(config);
             var sdk = registry.client(config);
+            var rules = new FileConfig();
+            rules.setMode(Channel.BOTH);
+            var support = sdk.getFileStorageSupportInfo();
+            assertEquals(Mode.SERVER_MULTIPART, UploadRules.select(rules, Mode.AUTO, UploadRules.AUTO_THRESHOLD, support));
+            assertThrows(CommonException.class, () -> UploadRules.select(rules, Mode.DIRECT, 1, support));
             var remote =
                     sdk.initiateMultipartUpload()
                             .setPath("1/")
@@ -52,6 +58,9 @@ class FileStorageTest {
             sdk.uploadPart(target.info(), 1, new ByteArrayInputStream("abc".getBytes()), 3L)
                     .upload();
             sdk.completeMultipartUpload(target.info()).setPartInfoList(target.parts()).complete();
+            var middle = new ByteArrayOutputStream();
+            target.read(middle, 2, 3);
+            assertEquals("cde", middle.toString(java.nio.charset.StandardCharsets.UTF_8));
             assertEquals(6L, sdk.getFile(target.info()).getSize());
             assertEquals(
                     "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721",
@@ -63,7 +72,7 @@ class FileStorageTest {
     }
 
     @Test
-    void partsRequireCompleteListingAndKeepLatestPartInOrder() {
+    void completeListingKeepsLatestPartInOrder() {
         var sdk = mock(FileStorageService.class);
         var target = new StoredObject(sdk, new FileInfo());
         var query = mock(ListPartsPretreatment.class);
@@ -72,11 +81,8 @@ class FileStorageTest {
         var old = new FilePartInfo().setPartNumber(2).setETag("old");
         var latest = new FilePartInfo().setPartNumber(2).setETag("new");
         var result = new FilePartInfoList().setList(List.of(old, latest, first));
-        when(query.listParts()).thenReturn(result);
+        when(query.listAllParts()).thenReturn(result);
 
-        result.setIsTruncated(true);
-        assertThrows(CommonException.class, target::parts);
-        result.setIsTruncated(false);
         assertEquals(List.of(first, latest), target.parts());
     }
 
@@ -98,6 +104,18 @@ class FileStorageTest {
         config.setRegion("us-east-1");
         try {
             var target = new StoredObject(registry.client(config), "1/object", 6L, "upload");
+            var rules = new FileConfig();
+            rules.setMode(Channel.BOTH);
+            var support = target.client().getFileStorageSupportInfo();
+            assertEquals(Mode.DIRECT, UploadRules.select(rules, Mode.AUTO, 1, support));
+            assertEquals(Mode.DIRECT_MULTIPART, UploadRules.select(rules, Mode.AUTO, UploadRules.AUTO_THRESHOLD, support));
+            rules.setMode(Channel.SERVER);
+            assertThrows(CommonException.class, () -> UploadRules.select(rules, Mode.DIRECT, 1, support));
+            rules.setMode(Channel.DIRECT);
+            assertThrows(CommonException.class, () -> UploadRules.select(rules, Mode.SERVER, 1, support));
+            var limits = support.getMultipartUpload().setMaxPartCount(2);
+            assertEquals(15 * UploadRules.MIB, UploadRules.partSize(null, 30 * UploadRules.MIB, limits));
+            assertThrows(CommonException.class, () -> UploadRules.partSize(null, 130 * UploadRules.MIB, limits));
             assertTrue(
                     target.sign(HttpMethod.PUT, null, 300)
                             .url()
@@ -133,16 +151,6 @@ class FileStorageTest {
         config.setMode(Channel.BOTH);
         config.setMaxBytes(Long.MAX_VALUE);
         config.setExtensions("pdf,jpg");
-        assertEquals(
-                Mode.SERVER_MULTIPART,
-                UploadRules.select(config, Mode.AUTO, UploadRules.AUTO_THRESHOLD, false));
-        assertEquals(Mode.DIRECT, UploadRules.select(config, Mode.AUTO, 1, true));
-        assertThrows(
-                CommonException.class, () -> UploadRules.select(config, Mode.DIRECT, 1, false));
-        config.setMode(Channel.SERVER);
-        assertThrows(CommonException.class, () -> UploadRules.select(config, Mode.DIRECT, 1, true));
-        config.setMode(Channel.DIRECT);
-        assertThrows(CommonException.class, () -> UploadRules.select(config, Mode.SERVER, 1, true));
         assertThrows(CommonException.class, () -> UploadRules.validate(config, "../a.pdf", 1));
         var task = new FileTask();
         task.setFileSize(1024 * UploadRules.MIB);

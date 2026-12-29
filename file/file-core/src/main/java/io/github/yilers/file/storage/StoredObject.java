@@ -63,38 +63,20 @@ public record StoredObject(FileStorageService client, FileInfo info) {
 
     /** 统一按字节区间输出，供登录下载与已验票的本地媒体播放使用。 */
     public void read(OutputStream output, long offset, long length) {
-
-        client.download(info)
-                .inputStream(
-                        in -> {
-                            try {
-                                in.skipNBytes(offset);
-                                byte[] buffer = new byte[64 * 1024];
-                                long remaining = length;
-                                while (remaining > 0) {
-                                    int read =
-                                            in.read(
-                                                    buffer,
-                                                    0,
-                                                    (int) Math.min(remaining, buffer.length));
-                                    if (read < 0) throw new EOFException("文件内容不完整");
-                                    output.write(buffer, 0, read);
-                                    remaining -= read;
-                                }
-                            } catch (IOException e) {
-                                throw new UncheckedIOException(e);
-                            }
-                        });
+        if (length == 0) return;
+        var download = client.download(info);
+        if (offset != 0 || !Objects.equals(info.getSize(), length)) {
+            download.setRange(offset, Math.addExact(offset, length - 1));
+        }
+        download.outputStream(output);
     }
 
-    /** SDK 自动分页。清单仍被截断时不能对账，否则会误删已上传分片的本地记录。 */
+    /** SDK 负责完整列举。重传的分片取最后一条，合并时按分片号升序提交。 */
     public List<FilePartInfo> parts() {
-        var parts = client.listParts(info).listParts();
-        require(!Boolean.TRUE.equals(parts.getIsTruncated()), "存储平台分片列表不完整");
-
-        // 同一分片重传时保留最后一条记录，并按分片号升序交给续传和合并流程。
         var ordered = new TreeMap<Integer, FilePartInfo>();
-        for (var part : parts.getList()) ordered.put(part.getPartNumber(), part);
+        for (var part : client.listParts(info).listAllParts().getList()) {
+            ordered.put(part.getPartNumber(), part);
+        }
         return new ArrayList<>(ordered.values());
     }
 
