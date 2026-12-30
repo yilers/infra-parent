@@ -1,0 +1,1 @@
+import{n,t}from"./objectSpread2-Bkg3uhMk.js";n();var e={id:`Client ID`,secret:`Client Secret`,org:`CorpId`,discover:!1},r={dingTalk:t(t({},e),{},{id:`Client ID (AppKey)`}),feiShu:{id:`App ID`,secret:`App Secret`,org:`tenant_key`,discover:!0}};function i(n){return n&&r[n]||e}export{i as t};

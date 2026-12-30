@@ -1,0 +1,1 @@
+import{P as e,Rt as o,Y as s,bt as r,k as i,x as a}from"./vue.runtime.esm-bundler-ETWtPR4v.js";import{t}from"./fallback-cH1MZrAT.js";import{n,t as c}from"./objectSpread2-Bkg3uhMk.js";e(),r(),n();var l=i(c(c({},{name:`Fallback404Demo`}),{},{__name:`not-found`,setup(e){return(e,r)=>(s(),a(o(t),{status:`404`}))}}));export{l as default};

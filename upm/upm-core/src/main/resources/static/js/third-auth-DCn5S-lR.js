@@ -1,0 +1,1 @@
+import{n}from"./request-Cs38nDBt.js";function t(){return n.get(`/thirdAuthConfig/findAll`)}function e(){return n.get(`/thirdAuthConfig/platforms`)}function r(t){return n.post(`/thirdAuthConfig/save`,t)}function i(t){return n.post(`/thirdAuthConfig/update`,t)}function a(t){return n.post(`/thirdAuthConfig/usable`,{id:t})}export{e as a,a as i,r as n,i as r,t};

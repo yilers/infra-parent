@@ -1,0 +1,1 @@
+import{Ot as e,P as t,W as n,bt as r}from"./vue.runtime.esm-bundler-ETWtPR4v.js";t(),r();var i=()=>{let t=e(new Map);return n(()=>{t.value=new Map}),[e=>n=>{t.value.set(e,n)},t]};export{i as t};

@@ -1,0 +1,1 @@
+import{n}from"./pinia-pI9XkudW.js";var t=n(`core-user`,{actions:{setUserInfo(n){var t,e;this.userInfo=n;let r=(t=n==null||(e=n.roleList)==null?void 0:e.map(n=>n.roleCode))==null?[]:t;console.info(`roles`,r),this.setUserRoles(r)},setUserRoles(n){this.userRoles=n}},state:()=>({userInfo:null,userRoles:[]})});export{t};

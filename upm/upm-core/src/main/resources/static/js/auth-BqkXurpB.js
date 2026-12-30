@@ -1,0 +1,1 @@
+import{t}from"./crypto-DwOyA3It.js";import{n}from"./request-Cs38nDBt.js";import{n as e}from"./objectWithoutProperties-DF_xySee.js";function r(t){return i.apply(this,arguments)}function i(){return(i=e(function*(e){let r={oldPwd:yield t(e.oldPwd),newPwd:yield t(e.newPwd)};return n.post(`/user/updatePwd`,r)})).apply(this,arguments)}export{r as t};

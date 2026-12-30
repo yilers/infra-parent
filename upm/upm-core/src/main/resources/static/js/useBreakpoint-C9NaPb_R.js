@@ -1,0 +1,1 @@
+import{K as e,P as t,bt as a,jt as r,q as i}from"./vue.runtime.esm-bundler-ETWtPR4v.js";import{n}from"./responsiveObserve-CxRdgBIA.js";t(),a();function o(){let t=r({}),a=null,o=n();return e(()=>{a=o.value.subscribe(e=>{t.value=e})}),i(()=>{o.value.unsubscribe(a)}),t}export{o as t};

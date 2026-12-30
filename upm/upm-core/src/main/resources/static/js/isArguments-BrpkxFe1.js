@@ -1,0 +1,1 @@
+import{s as e}from"./get-B-yaBzqU.js";function t(t){return typeof t==`object`&&!!t&&e(t)===`[object Arguments]`}export{t};

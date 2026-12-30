@@ -1,0 +1,1 @@
+function e(e){return e!=null&&typeof e!=`function`&&function(e){return Number.isSafeInteger(e)&&e>=0}(e.length)}export{e as t};

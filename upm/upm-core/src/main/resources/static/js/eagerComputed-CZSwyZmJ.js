@@ -1,0 +1,1 @@
+import{P as e,bt as t,dt as n,jt as r}from"./vue.runtime.esm-bundler-ETWtPR4v.js";e(),t();function i(e){let t=r();return n(()=>{t.value=e()},{flush:`sync`}),t}export{i as t};

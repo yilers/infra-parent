@@ -1,0 +1,1 @@
+import{K as e,P as t,bt as i,jt as r}from"./vue.runtime.esm-bundler-ETWtPR4v.js";import{n}from"./styleChecker-2Z3l3ENg.js";t(),i();var a=(()=>{let t=r(!1);return e(()=>{t.value=n()}),t});export{a as t};

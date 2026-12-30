@@ -1,0 +1,1 @@
+import{n}from"./request-Cs38nDBt.js";import{n as t}from"./objectWithoutProperties-DF_xySee.js";function e(){return r.apply(this,arguments)}function r(){return(r=t(function*(){return n.post(`/file/getTempToken`)})).apply(this,arguments)}export{e as t};

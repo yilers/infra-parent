@@ -1,0 +1,1 @@
+import{Dt as e}from"./useConfigInject-BkH-jXtQ.js";import{Et as t,F as n,P as r,X as i,bt as a,dt as o}from"./vue.runtime.esm-bundler-ETWtPR4v.js";r(),a();function s(r){let a=Symbol(`contextKey`);return{useProvide:(n,r)=>{let s=t({});return i(a,s),o(()=>{e(s,n,r||{})}),s},useInject:()=>n(a,r)||{}}}export{s as t};

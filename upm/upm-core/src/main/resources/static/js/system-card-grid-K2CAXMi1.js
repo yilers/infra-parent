@@ -1,0 +1,1 @@
+import{$ as e,C as i,P as n,Y as r}from"./vue.runtime.esm-bundler-ETWtPR4v.js";import{t}from"./_plugin-vue_export-helper-BDNMzG2s.js";n();var a={},o={class:`system-card-grid grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3`},s=t(a,[[`render`,function(n,t){return r(),i(`div`,o,[e(n.$slots,`default`,{},void 0,!0)])}],[`__scopeId`,`data-v-31fb627e`]]);export{s as t};

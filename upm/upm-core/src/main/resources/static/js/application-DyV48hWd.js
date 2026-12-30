@@ -1,0 +1,1 @@
+import{n}from"./request-Cs38nDBt.js";function t(){return n.get(`/application/findAll`)}function e(t){return n.post(`/application/save`,t)}function r(t){return n.post(`/application/update`,t)}function i(t){return n.post(`/application/usable`,{id:t})}function a(t,e){return n.post(`/application/resetSecret`,{id:t,version:e})}export{i as a,r as i,a as n,e as r,t};

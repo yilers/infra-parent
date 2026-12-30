@@ -1,0 +1,1 @@
+import{P as e,Rt as o,Y as n,bt as r,k as i,x as a}from"./vue.runtime.esm-bundler-ETWtPR4v.js";import{t}from"./fallback-cH1MZrAT.js";e(),r();var s=i({__name:`coming-soon`,setup(e){return(e,r)=>(n(),a(o(t),{status:`coming-soon`}))}});export{s as default};

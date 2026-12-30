@@ -1,0 +1,1 @@
+import{Ot as e,bt as t}from"./vue.runtime.esm-bundler-ETWtPR4v.js";t();function n(t){let n=typeof t==`function`?t():t,r=e(n);return[r,function(e){r.value=e}]}export{n as t};

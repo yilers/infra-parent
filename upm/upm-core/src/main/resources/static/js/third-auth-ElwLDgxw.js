@@ -1,0 +1,1 @@
+import{n}from"./request-Cs38nDBt.js";function t(){return n.get(`/thirdAuth/binding/findAll`)}function e(t){return n.post(`/thirdAuth/binding/authorize`,{platform:t})}function r(t,e){return n.post(`/thirdAuth/binding/bind`,{authCode:t,state:e})}function i(t){return n.post(`/thirdAuth/binding/unbind`,{platform:t})}export{i,r as n,t as r,e as t};
