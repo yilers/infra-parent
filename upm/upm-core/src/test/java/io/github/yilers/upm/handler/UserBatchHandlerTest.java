@@ -1,7 +1,6 @@
 package io.github.yilers.upm.handler;
 
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.v7.crypto.SecureUtil;
 import cn.hutool.v7.crypto.digest.BCrypt;
 import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.upm.entity.Dept;
@@ -17,6 +16,7 @@ import io.github.yilers.upm.service.PositionService;
 import io.github.yilers.upm.service.RoleService;
 import io.github.yilers.upm.service.UserRoleService;
 import io.github.yilers.upm.service.UserService;
+import io.github.yilers.upm.support.PasswordDigest;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -88,7 +88,7 @@ class UserBatchHandlerTest {
         User saved = userCaptor.getValue().getFirst();
         assertEquals("新用户", saved.getNickname());
         assertTrue(UserExpandHelper.isInitPwd(saved.getExpand()));
-        assertTrue(BCrypt.checkpw(SecureUtil.md5(CommonConst.INIT_PWD), saved.getPassword()));
+        assertTrue(BCrypt.checkpw(PasswordDigest.sm3(CommonConst.INIT_PWD), saved.getPassword()));
 
         @SuppressWarnings("unchecked")
         var relationCaptor = org.mockito.ArgumentCaptor.forClass((Class<List<UserRole>>) (Class<?>) List.class);

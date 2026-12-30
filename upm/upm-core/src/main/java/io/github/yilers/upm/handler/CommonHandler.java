@@ -2,7 +2,6 @@ package io.github.yilers.upm.handler;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.v7.core.bean.BeanUtil;
-import cn.hutool.v7.crypto.SecureUtil;
 import cn.hutool.v7.crypto.digest.BCrypt;
 import cn.hutool.v7.extra.spring.cglib.CglibUtil;
 import cn.hutool.v7.json.JSONUtil;
@@ -15,6 +14,7 @@ import io.github.yilers.upm.permission.UpmRowPermissionProvider;
 import io.github.yilers.upm.request.TenantRequest;
 import io.github.yilers.upm.service.*;
 import io.github.yilers.upm.i18n.UpmManagementMessage;
+import io.github.yilers.upm.support.PasswordDigest;
 import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.web.i18n.CommonMessage;
 import io.github.yilers.web.permission.row.RowPermissionService;
@@ -247,7 +247,7 @@ public class CommonHandler {
         tenantUser.setTenantId(tenantId);
         tenantUser.setAccount("admin@" + tenant.getCode());
         tenantUser.setName(tenantName);
-        tenantUser.setPassword(BCrypt.hashpw(SecureUtil.md5(CommonConst.INIT_PWD)));
+        tenantUser.setPassword(BCrypt.hashpw(PasswordDigest.sm3(CommonConst.INIT_PWD)));
         tenantUser.setUsable(CommonConst.YES);
         tenantUser.setUserType(UserTypeEnum.ADMIN.getCode());
         tenantUser.setDeptId(dept.getId());

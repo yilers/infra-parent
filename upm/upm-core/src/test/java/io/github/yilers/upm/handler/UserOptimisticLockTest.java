@@ -185,14 +185,14 @@ class UserOptimisticLockTest {
     @Test
     void passwordChangeClearsInitialFlagAndUserCache() {
         User user = user(10L, 2);
-        user.setPassword(BCrypt.hashpw("old-password"));
+        user.setPassword(BCrypt.hashpw("a".repeat(64)));
         user.setExpand("{\"initPwd\":true,\"theme\":\"dark\"}");
         when(userService.getById(10L)).thenReturn(user);
         when(userService.updateById(any())).thenReturn(true);
         UserUpdatePwdRequest request = new UserUpdatePwdRequest();
         request.setUserId(10L);
-        request.setOldPwd("old-password");
-        request.setNewPwd("new-password");
+        request.setOldPwd("a".repeat(64));
+        request.setNewPwd("b".repeat(64));
 
         handler.updatePwd(request);
 

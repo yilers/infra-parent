@@ -22,7 +22,7 @@ public class UserRequest {
     private String account;
     @Schema(description = "昵称")
     private String nickname;
-    @Schema(description = "密码")
+    @Schema(description = "密码的 SM3 摘要，小写十六进制")
     private String password;
     @NotNull(message = "部门id为空")
     @Schema(description = "部门id")

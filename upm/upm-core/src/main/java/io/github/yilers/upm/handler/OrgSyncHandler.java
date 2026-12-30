@@ -1,7 +1,6 @@
 package io.github.yilers.upm.handler;
 
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.v7.crypto.SecureUtil;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 
@@ -19,6 +18,7 @@ import io.github.yilers.upm.request.OrgSyncRequest.*;
 import io.github.yilers.upm.response.OrgSyncResponse;
 import io.github.yilers.upm.response.OrgSyncResponse.*;
 import io.github.yilers.upm.service.*;
+import io.github.yilers.upm.support.PasswordDigest;
 import io.github.yilers.web.context.RequestContextHolder;
 import io.github.yilers.web.exception.CommonException;
 
@@ -261,7 +261,7 @@ public class OrgSyncHandler {
                 snapshot,
                 skipped,
                 choices,
-                SecureUtil.md5(pwd),
+                PasswordDigest.sm3(pwd),
                 JSON.writeValueAsString(snapshot.options()));
     }
 

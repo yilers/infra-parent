@@ -37,6 +37,7 @@ public enum UpmMessage implements MessageCode {
     USER_DISABLE_TYPE_REQUIRED("upm.user.disable-type-required", "请选择停用类型"),
     USER_BAN_REASON_REQUIRED("upm.user.ban-reason-required", "请填写封禁原因"),
     USER_DEPT_LEADER("upm.user.dept-leader", "该用户仍担任部门主管，请先调整部门主管"),
+    USER_PASSWORD_DIGEST_INVALID("upm.user.password-digest-invalid", "密码必须提交小写十六进制 SM3 摘要"),
     USER_OLD_PASSWORD_INCORRECT("upm.user.old-password-incorrect", "旧密码错误"),
     USER_PASSWORD_UPDATE_FAILED("upm.user.password-update-failed", "修改密码失败 刷新重试"),
     USER_UPDATE_CONFLICT_REFRESH("upm.user.update-conflict-refresh", "更新失败 数据已经变更，请刷新后重试"),

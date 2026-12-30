@@ -21,7 +21,7 @@ public class LoginRequest implements Serializable {
     private String account;
 
     @NotBlank(message = "密码不能为空")
-    @Schema(description = "密码")
+    @Schema(description = "密码的 SM3 摘要，小写十六进制")
     private String password;
 
     @Schema(description = "设备类型 web h5 vx ali")

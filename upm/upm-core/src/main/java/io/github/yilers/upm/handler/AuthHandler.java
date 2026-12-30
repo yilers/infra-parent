@@ -23,6 +23,7 @@ import io.github.yilers.upm.service.TenantLoginPolicyService;
 import io.github.yilers.upm.service.TenantService;
 import io.github.yilers.upm.service.UserRoleService;
 import io.github.yilers.upm.service.UserService;
+import io.github.yilers.upm.support.PasswordDigest;
 import io.github.yilers.web.context.RequestContextHolder;
 import io.github.yilers.web.exception.CommonException;
 import lombok.RequiredArgsConstructor;
@@ -56,7 +57,7 @@ public class AuthHandler implements AuthService {
             throw new CommonException(UpmMessage.LOGIN_INVALID_CREDENTIALS);
         }
         TenantLoginPolicy policy = loginRiskHandler.check(user);
-        if (BCrypt.checkpw(password, user.getPassword())) {
+        if (PasswordDigest.isValid(password) && BCrypt.checkpw(password, user.getPassword())) {
             loginRiskHandler.clear(user);
             return login(user, device, policy);
         }

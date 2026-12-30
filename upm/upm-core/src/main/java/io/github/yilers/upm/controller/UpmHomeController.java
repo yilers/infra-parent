@@ -3,10 +3,10 @@ package io.github.yilers.upm.controller;
 import cn.dev33.satoken.annotation.SaIgnore;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.v7.crypto.SecureUtil;
 import cn.hutool.v7.crypto.digest.BCrypt;
 import cn.hutool.v7.http.server.servlet.ServletUtil;
 import com.github.xiaoymin.knife4j.annotations.ApiSupport;
+import io.github.yilers.upm.support.PasswordDigest;
 import io.github.yilers.web.util.Ip2RegionUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,11 +41,11 @@ public class UpmHomeController {
 
     @SaIgnore
     @GetMapping("/pwd")
-    @Operation(summary = "获取明文md5")
+    @Operation(summary = "生成 SM3 摘要和 BCrypt 密码哈希")
     public String pwd(String pwd) {
-        String md5 = SecureUtil.md5(pwd);
-        String hashpw = BCrypt.hashpw(md5);
-        return md5 + " | " + hashpw;
+        String digest = PasswordDigest.sm3(pwd);
+        String hashpw = BCrypt.hashpw(digest);
+        return digest + " | " + hashpw;
     }
 
 }

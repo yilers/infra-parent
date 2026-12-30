@@ -23,6 +23,7 @@ import io.github.yilers.upm.service.TenantService;
 import io.github.yilers.upm.service.UserMfaService;
 import io.github.yilers.upm.service.UserRoleService;
 import io.github.yilers.upm.service.UserService;
+import io.github.yilers.upm.support.PasswordDigest;
 import io.github.yilers.web.context.RequestContextHolder;
 import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.web.permission.row.RowPermissionService;
@@ -45,7 +46,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MfaHandler {
     /** 与现有登录接口的密码摘要格式保持一致。 */
-    private static final String PASSWORD_DIGEST = "[a-fA-F0-9]{32}";
     private final UserMfaService bindings;
     private final TenantLoginPolicyService policies;
     private final UserService userService;
@@ -230,7 +230,7 @@ public class MfaHandler {
             User user = load(id);
             TenantLoginPolicy policy = policy(user);
             challenges.check(user, policy);
-            if (proof.password() == null || !proof.password().matches(PASSWORD_DIGEST)
+            if (!PasswordDigest.isValid(proof.password())
                     || !BCrypt.checkpw(proof.password(), user.getPassword())) {
                 challenges.fail(user, policy);
             }
@@ -285,7 +285,7 @@ public class MfaHandler {
         if (!UserExpandHelper.isInitPwd(user.getExpand())) {
             return null;
         }
-        if (password == null || !password.matches(PASSWORD_DIGEST) || BCrypt.checkpw(password, user.getPassword())) {
+        if (!PasswordDigest.isValid(password) || BCrypt.checkpw(password, user.getPassword())) {
             throw new CommonException(UpmMessage.MFA_PASSWORD);
         }
         User change = new User();

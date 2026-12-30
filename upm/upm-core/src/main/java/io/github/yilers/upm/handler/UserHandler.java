@@ -31,6 +31,7 @@ import io.github.yilers.upm.service.DeptLeaderService;
 import io.github.yilers.upm.service.UserRoleService;
 import io.github.yilers.upm.service.UserService;
 import io.github.yilers.api.base.BasePageRequest;
+import io.github.yilers.upm.support.PasswordDigest;
 import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.web.i18n.CommonMessage;
 import io.github.yilers.web.permission.field.FieldPermissionService;
@@ -139,10 +140,7 @@ public class UserHandler {
         List<Long> roleIds = roleAssignmentHandler.rolesForUser(null, request.getRoleIdList());
         User addUser = CglibUtil.copy(request, User.class);
         addUser.setUserType(UserTypeEnum.ADMIN.getCode());
-        // md5的数据
-        String password = request.getPassword();
-        String pwd = BCrypt.hashpw(password);
-        addUser.setPassword(pwd);
+        addUser.setPassword(hashPassword(request.getPassword()));
         addUser.setExpand(UserExpandHelper.setInitPwd(addUser.getExpand(), true));
         addUser.setUsable(CommonConst.YES);
         addUser.setVersion(1);
@@ -184,11 +182,11 @@ public class UserHandler {
         if (!phoneSubmitted) oldUser.setPhone(originalPhone);
         if (!emailSubmitted) oldUser.setEmail(originalEmail);
         if (StrUtil.isNotBlank(request.getPassword())) {
-            // md5的数据
-            String password = request.getPassword();
-            String pwd = BCrypt.hashpw(password);
-            oldUser.setPassword(pwd);
+            oldUser.setPassword(hashPassword(request.getPassword()));
             oldUser.setExpand(UserExpandHelper.setInitPwd(oldUser.getExpand(), true));
+        } else {
+            // 普通资料编辑省略密码时，跳过密码列更新。
+            oldUser.setPassword(null);
         }
         // MP默认忽略null更新；显式清空联系方式时使用set，省略字段仍保留原值。
         boolean clearPhone = phoneSubmitted && request.getPhone() == null;
@@ -333,10 +331,10 @@ public class UserHandler {
         }
         String oldPwd = request.getOldPwd();
         String newPwd = request.getNewPwd();
-        if (!BCrypt.checkpw(oldPwd, user.getPassword())) {
+        if (!PasswordDigest.isValid(oldPwd) || !BCrypt.checkpw(oldPwd, user.getPassword())) {
             throw new CommonException(UpmMessage.USER_OLD_PASSWORD_INCORRECT);
         }
-        String pwd = BCrypt.hashpw(newPwd);
+        String pwd = hashPassword(newPwd);
         User updateUser = new User();
         updateUser.setId(userId);
         updateUser.setPassword(pwd);
@@ -348,5 +346,13 @@ public class UserHandler {
             throw new CommonException(UpmMessage.USER_PASSWORD_UPDATE_FAILED);
         }
         userService.cleanCache(userId);
+    }
+
+    /** 拒绝旧摘要或误传的明文，避免写入新客户端无法校验的密码。 */
+    private String hashPassword(String digest) {
+        if (!PasswordDigest.isValid(digest)) {
+            throw new CommonException(UpmMessage.USER_PASSWORD_DIGEST_INVALID);
+        }
+        return BCrypt.hashpw(digest);
     }
 }

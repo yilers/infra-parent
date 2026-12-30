@@ -1,7 +1,6 @@
 package io.github.yilers.upm.handler;
 
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.v7.crypto.SecureUtil;
 import cn.hutool.v7.crypto.digest.BCrypt;
 import io.github.yilers.core.constant.CommonConst;
 import io.github.yilers.core.enums.UserTypeEnum;
@@ -19,6 +18,7 @@ import io.github.yilers.upm.service.PositionService;
 import io.github.yilers.upm.service.RoleService;
 import io.github.yilers.upm.service.UserRoleService;
 import io.github.yilers.upm.service.UserService;
+import io.github.yilers.upm.support.PasswordDigest;
 import io.github.yilers.web.exception.CommonException;
 import io.github.yilers.upm.i18n.UpmMessage;
 import lombok.RequiredArgsConstructor;
@@ -222,7 +222,7 @@ public class UserBatchHandler {
 
     private void save(List<BatchRow> validRows) {
         // 初始密码对所有批量用户相同，每批生成一次带随机盐的BCrypt结果，避免500次计算造成接口超时。
-        String password = BCrypt.hashpw(SecureUtil.md5(CommonConst.INIT_PWD));
+        String password = BCrypt.hashpw(PasswordDigest.sm3(CommonConst.INIT_PWD));
         List<User> users = new ArrayList<>(validRows.size());
         for (BatchRow row : validRows) {
             User user = new User();

@@ -159,7 +159,7 @@ class MfaHandlerTest {
     @Test
     void personalEnrollmentRequiresOriginalSessionAndCannotIssueLoginToken() {
         RequestContextHolder.setTenantId(8L);
-        String password = "a".repeat(32);
+        String password = "a".repeat(64);
         user.setPassword(BCrypt.hashpw(password));
         try (var login = mockStatic(StpUtil.class)) {
             login.when(StpUtil::getLoginIdAsLong).thenReturn(7L);
