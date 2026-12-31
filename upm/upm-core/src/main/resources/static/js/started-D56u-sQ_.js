@@ -1,1 +1,0 @@
-import{P as e,Y as i,k as n,x as r}from"./vue.runtime.esm-bundler-ETWtPR4v.js";import{t}from"./inbox-page-Cf2VVMKf.js";e();var a=n({__name:`index`,setup(e){return(e,n)=>(i(),r(t,{scope:`started`}))}});export{a as default};
